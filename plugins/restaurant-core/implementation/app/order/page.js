@@ -309,19 +309,26 @@ export default function OrderPage() {
     if (!restaurantId || typeof window === "undefined") return
     const code = localStorage.getItem("anaira_customer_display_code") || ""
     if (!code) return
-    setCustomerDisplayCode(code)
-    let timer
+    let cancelled = false
     async function loadDisplayConfig(){
       try {
         const r = await fetch(`/api/public/customer-display?display_code=${encodeURIComponent(code)}`, { cache:"no-store" })
         const d = await r.json()
-        if (d.success) {
+        if (cancelled) return
+        if (r.ok && d.success && d.display?.status === "active") {
+          setCustomerDisplayCode(code)
           setCustomerDisplayQr(d.payment_config?.manual_qr_image_url || d.display?.branding?.manual_qr_image_url || d.display?.config?.manual_qr_image_url || "")
+        } else {
+          setCustomerDisplayCode("")
+          setCustomerDisplayQr("")
+          if (r.status === 404) localStorage.removeItem("anaira_customer_display_code")
         }
-      } catch {}
+      } catch {
+        if (!cancelled) setCustomerDisplayCode("")
+      }
     }
     loadDisplayConfig()
-    return () => { if (timer) clearTimeout(timer) }
+    return () => { cancelled = true }
   }, [restaurantId])
 
   useEffect(() => {
@@ -340,7 +347,14 @@ export default function OrderPage() {
     }
     const status = finalizedBill?.payment_status === "paid" ? "success" : cart.length ? "active" : (currentOrder?.id ? "active" : "idle")
     try { const bc = new BroadcastChannel("anaira-customer-display"); bc.postMessage({display_code:customerDisplayCode,status,state}); bc.close() } catch {}
-    fetch("/api/public/customer-display", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({display_code:customerDisplayCode,session_key:`pos-${restaurantId}`,status,state}) }).catch(()=>{})
+    fetch("/api/public/customer-display", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({display_code:customerDisplayCode,session_key:`pos-${restaurantId}`,status,state}) })
+      .then(response => {
+        if (response.status === 400 || response.status === 404) {
+          setCustomerDisplayCode("")
+          setCustomerDisplayQr("")
+          localStorage.removeItem("anaira_customer_display_code")
+        }
+      }).catch(() => {})
   }, [customerDisplayCode,restaurantId,restaurantName,restaurant,cart,subtotal,discount,offerDiscount,manualDiscount,gst,deliveryCharge,total,activeOffer,customerLoyaltyPoints,customerName,customerDisplayQr,currentOrder,finalizedBill,slug,type])
 
   function itemGroups(item) {

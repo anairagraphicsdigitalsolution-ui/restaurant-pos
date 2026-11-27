@@ -68,14 +68,21 @@ const [kotSize, setKotSize] = useState("A5")
         })
         .subscribe()
 
-      fallbackTimer = setInterval(() => fetchOrders(resolvedRestaurantId), 30000)
+      fallbackTimer = setInterval(() => {
+        if (document.visibilityState === "visible") fetchOrders(resolvedRestaurantId)
+      }, 30000)
+      const onVisible = () => { if (document.visibilityState === "visible") fetchOrders(resolvedRestaurantId) }
+      document.addEventListener("visibilitychange", onVisible)
+      cleanupVisibility = () => document.removeEventListener("visibilitychange", onVisible)
     }
 
+    let cleanupVisibility = () => {}
     init()
 
     return () => {
       if (fallbackTimer) clearInterval(fallbackTimer)
       clearTimeout(refreshTimer)
+      cleanupVisibility()
       if (channel) supabaseCloud.removeChannel(channel)
     }
   }, [])

@@ -54,6 +54,13 @@ public class AnairaSyncWorker extends Worker {
         WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_NOW, ExistingWorkPolicy.REPLACE, request);
     }
 
+    /** Cancel background sync jobs created by older cloud/local builds. */
+    public static void cancelScheduled(Context context) {
+        WorkManager manager = WorkManager.getInstance(context);
+        manager.cancelUniqueWork(UNIQUE_PERIODIC);
+        manager.cancelUniqueWork(UNIQUE_NOW);
+    }
+
     @NonNull
     @Override
     public Result doWork() {

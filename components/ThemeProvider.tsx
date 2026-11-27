@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { supabaseCloud } from "@/lib/supabaseCloud"
 import { useAuth } from "@/components/AuthProvider"
+import { getTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 
 export type ThemeDefinition = {
   id: string
@@ -593,23 +594,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       { data: themePlugin },
       { data: themeSettings },
     ] = await Promise.all([
-      supabaseCloud
-        .from("restaurants")
-        .select("theme_config")
-        .eq("id", restaurantId)
-        .maybeSingle(),
-      supabaseCloud
-        .from("restaurant_plugins")
-        .select("enabled")
-        .eq("restaurant_id", restaurantId)
-        .eq("plugin_code", "theme-branding")
-        .maybeSingle(),
-      supabaseCloud
-        .from("plugin_settings")
-        .select("config")
-        .eq("restaurant_id", restaurantId)
-        .eq("plugin_code", "theme-branding")
-        .maybeSingle(),
+      getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:theme:restaurant`,
+        () => supabaseCloud.from("restaurants").select("theme_config").eq("id", restaurantId).maybeSingle(),
+        30_000,
+      ),
+      getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:plugins:all`,
+        () => supabaseCloud.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", restaurantId),
+        15_000,
+      ).then((result) => ({ ...result, data: (result.data || []).find((row: any) => row.plugin_code === "theme-branding") || null })),
+      getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:plugin-settings:theme-branding`,
+        () => supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "theme-branding").maybeSingle(),
+        30_000,
+      ),
     ])
 
     if (error) {

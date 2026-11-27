@@ -142,6 +142,10 @@ export default function Dashboard() {
           // creates extra Supabase auth/database traffic and can make an
           // already-expired session look like a database outage.
           if (response.status === 401 || response.status === 403) break
+          // Retry only transient throttling/server failures. Repeating a 4xx
+          // configuration or validation error cannot succeed and only adds
+          // avoidable latency and duplicate database traffic.
+          if (response.status < 500 && response.status !== 429) break
         } catch (error) {
           lastError = error
         }
@@ -175,28 +179,22 @@ export default function Dashboard() {
       setReservations(reservationData)
       setTables(tableData)
       
-      const todayKey = indiaDateKey(new Date())
-      const cancelledStatuses = new Set(["cancelled", "canceled", "void", "voided", "refunded"])
-      const todayOrders = orderData.filter((order) => {
-        const status = String(order.status || "").toLowerCase()
-        return !cancelledStatuses.has(status) && indiaDateKey(order.created_at || order.billed_at) === todayKey
-      })
-      const todaySales = todayOrders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
-      const pendingOrders = orderData.filter((o) => ["pending", "new"].includes(String(o.status || "").toLowerCase())).length
-      const preparingOrders = orderData.filter((o) => ["preparing", "in_kitchen", "in-kitchen"].includes(String(o.status || "").toLowerCase())).length
-      const readyOrders = orderData.filter((o) => String(o.status || "").toLowerCase() === "ready").length
-
+      // The API returns full-day totals from a database aggregate while the
+      // activity list intentionally contains only the latest seven orders.
+      // Never recompute dashboard totals from that seven-row display slice.
+      const dashboardSummary = payload.summary || {}
+      const todayKey = dashboardSummary.todayKey || indiaDateKey(new Date())
       setSummary({
         todayKey,
-        todayOrderCount: todayOrders.length,
-        todaySales,
-        averageBill: todayOrders.length ? todaySales / todayOrders.length : 0,
-        customerCount: Number(payload.summary?.customerCount ?? customerData.length),
-        todayReservationCount: reservationData.filter((r) => String(r.date || "").slice(0, 10) === todayKey).length,
-        pendingOrders,
-        preparingOrders,
-        readyOrders,
-        completedOrders: orderData.filter((o) => ["done", "completed", "served", "paid"].includes(String(o.status || "").toLowerCase())).length,
+        todayOrderCount: Number(dashboardSummary.todayOrderCount || 0),
+        todaySales: Number(dashboardSummary.todaySales || 0),
+        averageBill: Number(dashboardSummary.averageBill || 0),
+        customerCount: Number(dashboardSummary.customerCount ?? customerData.length),
+        todayReservationCount: Number(dashboardSummary.todayReservationCount ?? reservationData.length),
+        pendingOrders: Number(dashboardSummary.pendingOrders || 0),
+        preparingOrders: Number(dashboardSummary.preparingOrders || 0),
+        readyOrders: Number(dashboardSummary.readyOrders || 0),
+        completedOrders: Number(dashboardSummary.completedOrders || 0),
       })
 
       setTopSelling((payload.topSelling || []).map((item) => ({

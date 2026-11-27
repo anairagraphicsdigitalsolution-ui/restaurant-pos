@@ -26,14 +26,8 @@ self.addEventListener("activate", event => {
   )
 })
 
-self.addEventListener("sync", event => {
-  if (event.tag === "anaira-mobile-sync") {
-    event.waitUntil(
-      self.clients.matchAll({ includeUncontrolled: true, type: "window" })
-        .then(clients => clients.forEach(client => client.postMessage({ type: "ANAIRA_SYNC_REQUEST", reason: "background-sync" })))
-    )
-  }
-})
+// Background local-to-cloud sync is disabled in cloud-only mode.
+
 
 function sameOrigin(url) { return url.origin === self.location.origin }
 function isApi(pathname) { return pathname === "/api" || pathname.startsWith("/api/") }

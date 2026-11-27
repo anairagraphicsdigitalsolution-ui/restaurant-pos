@@ -1,0 +1,11 @@
+import fs from 'node:fs'; import path from 'node:path';
+const root=process.cwd(); const req=(p)=>{if(!fs.existsSync(path.join(root,p))) throw new Error(`missing ${p}`)};
+const files=['supabase/migrations/20260928_phase_p6_integration_hub_e2e.sql','app/api/integrations/anaira-crm/bridge/route.js','app/api/integrations/anaira-crm/health/route.js','app/api/integrations/anaira-crm/retry/route.js'];
+for(const f of files) req(f);
+const sql=fs.readFileSync(path.join(root,files[0]),'utf8');
+for(const t of ['anaira_crm_event_contracts','idempotency_key','dead_letter','restaurant_id','row level security']) if(!sql.toLowerCase().includes(t.toLowerCase())) throw new Error(`missing token ${t}`);
+const bridge=fs.readFileSync(path.join(root,'app/api/integrations/anaira-crm/bridge/route.js'),'utf8');
+for(const t of ['event_id','event_type','payload_version','anaira_crm_event_contracts','idempotency_key','status:\'sent\'']) if(!bridge.includes(t)) throw new Error(`bridge missing ${t}`);
+const retry=fs.readFileSync(path.join(root,'app/api/integrations/anaira-crm/retry/route.js'),'utf8');
+for(const t of ['next_retry_at','Math.pow(2','dead_letter','/api/integrations/restaurant/events']) if(!retry.includes(t)) throw new Error(`retry missing ${t}`);
+console.log('P6 Restaurant Integration Hub static checks 12/12 PASS');

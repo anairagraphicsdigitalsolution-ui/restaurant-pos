@@ -89,9 +89,19 @@ export async function GET(req) {
     const roomMap = Object.fromEntries((rooms || []).map(r => [r.id, r.room_number]))
     const menuMap = Object.fromEntries((menuItems || []).map(m => [m.id, m.name]))
 
+    // Group order items once. Filtering the complete item array for every
+    // order made this endpoint O(orders × items), which becomes expensive on
+    // busy kitchens and after each realtime refresh.
+    const itemsByOrder = new Map()
+    for (const item of orderItems || []) {
+      if (!item.order_id) continue
+      const bucket = itemsByOrder.get(item.order_id)
+      if (bucket) bucket.push(item)
+      else itemsByOrder.set(item.order_id, [item])
+    }
+
     const result = (orders || []).map(order => {
-      const items = (orderItems || [])
-        .filter(item => item.order_id === order.id)
+      const items = (itemsByOrder.get(order.id) || [])
         .map(item => ({
           ...item,
           name: item.item_name || menuMap[item.item_id] || "Item"

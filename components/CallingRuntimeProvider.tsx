@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 import { supabaseCloud } from "@/lib/supabaseCloud"
+import { getTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 import { useAuth } from "@/components/AuthProvider"
 import { speakCallingAnnouncement, unlockCallingAudio } from "@/lib/callingVoice"
 import { requestBrowserNotificationPermission, showBrowserNotification } from "@/lib/browserNotifications"
@@ -97,28 +98,62 @@ export default function CallingRuntimeProvider() {
   useEffect(() => {
     let cancelled = false
     let retry: ReturnType<typeof setTimeout> | null = null
+    let retryAttempt = 0
     let fallbackHandler: ((event: Event) => void) | null = null
     let unlockAlertsHandler: EventListener | null = null
 
     const start = async () => {
       if (cancelled || !user || !restaurantId || role === "super_admin") return
 
-      const [{ data: callingPlugin, error: callingPluginError }, { data: callingSettings }, { data: paymentPlugin }, { data: paymentAccount }, { data: smartSettingsRow }] = await Promise.all([
-        supabaseCloud.from("restaurant_plugins").select("enabled").eq("restaurant_id", restaurantId).eq("plugin_code", "calling-device").maybeSingle(),
-        supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "calling-device").maybeSingle(),
-        supabaseCloud.from("restaurant_plugins").select("enabled").eq("restaurant_id", restaurantId).eq("plugin_code", "payment-accounts").maybeSingle(),
-        supabaseCloud.from("restaurant_payment_accounts").select("settings").eq("restaurant_id", restaurantId).eq("provider", "payment-accounts").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-        supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "smart-notifications").maybeSingle(),
-      ])
-      if (callingPluginError) {
-        retry = setTimeout(start, 5000)
+      // Check only the two feature switches first. The old runtime loaded
+      // three settings rows and a payment-account row even when both features
+      // were disabled, adding five startup reads to every restaurant session.
+      const pluginRowsResult = await getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:plugins:all`,
+        () => supabaseCloud.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", restaurantId),
+        15_000,
+      )
+      if (pluginRowsResult.error) {
+        const delay = Math.min(60000, 5000 * (2 ** retryAttempt))
+        retryAttempt = Math.min(retryAttempt + 1, 4)
+        retry = setTimeout(start, delay)
+        return
+      }
+      retryAttempt = 0
+
+      const pluginRows = pluginRowsResult.data || []
+      const callingEnabled = pluginRows.some((row: any) => row.plugin_code === "calling-device" && row.enabled === true)
+      const paymentEnabled = pluginRows.some((row: any) => row.plugin_code === "payment-accounts" && row.enabled === true)
+      if (!callingEnabled && !paymentEnabled) {
+        configRef.current = normaliseConfig({ ...defaults, enabled: false })
         return
       }
 
-      const callingEnabled = callingPlugin?.enabled === true
-      const paymentEnabled = paymentPlugin?.enabled === true
-      if (!callingEnabled && !paymentEnabled) return
-
+      const [callingSettingsResult, paymentAccountResult, smartSettingsResult] = await Promise.all([
+        callingEnabled
+          ? getTenantRuntimeValue<any>(
+              `tenant:${restaurantId}:plugin-settings:calling-device`,
+              () => supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "calling-device").maybeSingle(),
+              15_000,
+            )
+          : Promise.resolve({ data: null, error: null }),
+        paymentEnabled
+          ? getTenantRuntimeValue<any>(
+              `tenant:${restaurantId}:payment-account`,
+              () => supabaseCloud.from("restaurant_payment_accounts").select("settings").eq("restaurant_id", restaurantId).eq("provider", "payment-accounts").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+              15_000,
+            )
+          : Promise.resolve({ data: null, error: null }),
+        getTenantRuntimeValue<any>(
+          `tenant:${restaurantId}:plugin-settings:smart-notifications`,
+          () => supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "smart-notifications").maybeSingle(),
+          15_000,
+        ),
+      ])
+      if (cancelled) return
+      const callingSettings = callingSettingsResult.data
+      const paymentAccount = paymentAccountResult.data
+      const smartSettingsRow = smartSettingsResult.data
       const runtimeConfig = normaliseConfig(callingSettings?.config)
       const paymentSettings = paymentAccount?.settings && typeof paymentAccount.settings === "object" ? paymentAccount.settings : {}
 

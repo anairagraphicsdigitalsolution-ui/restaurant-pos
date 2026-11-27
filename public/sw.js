@@ -26,14 +26,8 @@ self.addEventListener("activate", event => {
   )
 })
 
-self.addEventListener("sync", event => {
-  if (event.tag === "anaira-mobile-sync") {
-    event.waitUntil(
-      self.clients.matchAll({ includeUncontrolled: true, type: "window" })
-        .then(clients => clients.forEach(client => client.postMessage({ type: "ANAIRA_SYNC_REQUEST", reason: "background-sync" })))
-    )
-  }
-})
+// Background local-to-cloud sync is disabled in cloud-only mode.
+
 
 function sameOrigin(url) { return url.origin === self.location.origin }
 function isApi(pathname) { return pathname === "/api" || pathname.startsWith("/api/") }
@@ -49,16 +43,10 @@ self.addEventListener("fetch", event => {
   // the same Capacitor local DB layer as the application.
   if (request.method !== "GET") return
 
-  // API reads: network-first, cached response fallback. This preserves the
-  // current server behavior while allowing already-seen API responses to be
-  // displayed offline for non-mutating pages.
+  // Cloud-only: business API data is always fetched from the live server.
+  // Do not cache authenticated/tenant API responses or synthesize offline data.
   if (isApi(url.pathname)) {
-    event.respondWith(
-      fetch(request).then(response => {
-        if (response.ok) event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, response.clone())).catch(() => {}))
-        return response
-      }).catch(() => caches.match(request).then(cached => cached || new Response(JSON.stringify({ success: true, offline: true, orders: [], deliveries: [] }), { status: 200, headers: { "Content-Type": "application/json" } })))
-    )
+    event.respondWith(fetch(request))
     return
   }
 

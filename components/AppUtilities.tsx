@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { supabaseCloud } from "@/lib/supabaseCloud"
+import { getTenantRuntimeValue, publishUnreadNotificationCount } from "@/lib/tenantRuntimeCache"
 
 type Result = {
   id: string
@@ -75,15 +76,28 @@ export default function AppUtilities({ restaurantId, role }: Props) {
   useEffect(() => {
     if (!restaurantId || role === "super_admin") return
     let mounted = true
-    async function loadInitial() {
-      const { count } = await supabaseCloud.from("notifications").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId).is("read_at", null)
-      if (mounted) setUnread(count || 0)
+    // Sidebar and header share one short-lived count request. When they mount
+    // together the in-flight query is de-duplicated; the header also refreshes
+    // a stale sidebar cache without launching a second COUNT(*) request.
+    void getTenantRuntimeValue<any>(
+      `tenant:${restaurantId}:notifications:unread-count`,
+      async () => await supabaseCloud.from("notifications").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId).is("read_at", null),
+      10_000,
+    ).then(({ count }) => {
+      if (mounted) {
+        const nextCount = Number(count || 0)
+        setUnread(nextCount)
+        publishUnreadNotificationCount(nextCount)
+      }
+    }).catch(() => {})
+    const countHandler = (event: Event) => {
+      const count = Number((event as CustomEvent<{ count?: number }>).detail?.count)
+      if (mounted && Number.isFinite(count)) setUnread(Math.max(0, count))
     }
-    void loadInitial()
+    window.addEventListener("anaira:unread-count", countHandler)
     const handler = async (event: Event) => {
       const n = (event as CustomEvent<any>).detail
       if (!mounted || !n?.id) return
-      if (!n.read_at) setUnread(value => value + 1)
       if (!notificationsEnabledRef.current) return
       setToast(n)
       const audio = audioRef.current
@@ -94,7 +108,11 @@ export default function AppUtilities({ restaurantId, role }: Props) {
       window.setTimeout(() => mounted && setToast(null), 7000)
     }
     window.addEventListener("anaira:notification", handler)
-    return () => { mounted = false; window.removeEventListener("anaira:notification", handler) }
+    return () => {
+      mounted = false
+      window.removeEventListener("anaira:notification", handler)
+      window.removeEventListener("anaira:unread-count", countHandler)
+    }
   }, [restaurantId, role])
 
   useEffect(() => {

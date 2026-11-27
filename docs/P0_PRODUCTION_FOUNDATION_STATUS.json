@@ -1,0 +1,74 @@
+{
+  "project": "anaira-restaurant-pos",
+  "phase": "P0",
+  "timestamp": "2026-11-27T07:59:19.651Z",
+  "summary": {
+    "failures": 0,
+    "checks": 11
+  },
+  "checks": [
+    {
+      "name": "required:package.json",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:next.config.js",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:app",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:lib",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:plugins",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:supabase",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "required:scripts",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "script:dev",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "script:build",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "script:lint",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "script:typecheck",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "productionBuild": {
+    "status": "NOT_RUN",
+    "reason": "Dependencies were not installed/certified in this source-only pass."
+  },
+  "offline": {
+    "status": "PRESERVE",
+    "reason": "Existing local/offline architecture is preserved; functional offline E2E requires device/local runtime."
+  }
+}

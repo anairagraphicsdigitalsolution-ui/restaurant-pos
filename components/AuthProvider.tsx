@@ -1,5 +1,6 @@
 "use client"
 import { pluginOwnerForFeature } from "@/lib/pluginOwnership"
+import { getTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 
 import { useCallback, useEffect, useMemo, useRef, useState, createContext, useContext } from "react"
 import { usePathname, useRouter } from "next/navigation"
@@ -178,7 +179,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     if (resolvedRole !== "super_admin" && resolvedRestaurantId) {
       const [{ data: restaurant }, { data: planData }] = await Promise.all([
         supabase.from("restaurants").select("status").eq("id", resolvedRestaurantId).maybeSingle(),
-        supabase.rpc("get_restaurant_plan", { p_restaurant_id: resolvedRestaurantId }),
+        getTenantRuntimeValue<any>(
+          `tenant:${resolvedRestaurantId}:plan`,
+          () => supabase.rpc("get_restaurant_plan", { p_restaurant_id: resolvedRestaurantId }),
+          15_000,
+        ),
       ])
 
       if (restaurant?.status !== "active") {
@@ -390,19 +395,14 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       ) {
         const ownerPlugin = pluginOwnerForFeature(requiredFeature)
 
-        const { data: pluginRow, error: pluginError } = await supabase
-          .from("restaurant_plugins")
-          .select("plugin_code, enabled")
-          .eq("restaurant_id", profile.restaurantId)
-          .eq("plugin_code", ownerPlugin)
-          .eq("enabled", true)
-          .maybeSingle()
+        const { data: pluginRows, error: pluginError } = await getTenantRuntimeValue<any>(
+          `tenant:${profile.restaurantId}:plugins:all`,
+          () => supabase.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", profile.restaurantId),
+          15_000,
+        )
 
-        if (pluginError) {
-          console.warn("PLUGIN FEATURE CHECK:", pluginError)
-        }
-
-        pluginFeatureEnabled = !!pluginRow?.enabled
+        if (pluginError) console.warn("PLUGIN FEATURE CHECK:", pluginError)
+        pluginFeatureEnabled = (pluginRows || []).some((row: any) => row.plugin_code === ownerPlugin && row.enabled === true)
       }
 
       if (

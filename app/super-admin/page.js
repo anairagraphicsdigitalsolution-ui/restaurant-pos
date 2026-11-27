@@ -6,10 +6,6 @@ import * as XLSX from "xlsx"
 
 export default function SuperAdmin() {
 
-  // Super Admin integration hub: CRM connection is centrally controlled here.
-  const integrationHubUrl = '/super-admin/integrations/anaira-crm'
-
-
   const [restaurants, setRestaurants] = useState([])
   const [summary, setSummary] = useState({ total:0, active:0, inactive:0, owners:0 })
 
@@ -536,7 +532,6 @@ async function updateRestaurantSubscription(restaurant, action) {
 
   return (
     <div style={layout} className="super-admin-page">
-      <div style={{padding:'16px 20px',margin:'16px 0',border:'1px solid #d0a743',borderRadius:14,background:'#10271f',color:'#fff'}}><b>Anaira CRM Integration Hub</b><div style={{marginTop:6,opacity:.85}}>Super Admin: connection, Customer 360, loyalty, reviews, marketing, events, retry and reconciliation.</div><a href={integrationHubUrl} style={{display:'inline-block',marginTop:10,padding:'9px 13px',borderRadius:9,background:'#d0a743',color:'#111',fontWeight:800,textDecoration:'none'}}>Open Integration Hub</a></div>
 
       <header style={premiumHero}>
         <div style={{flex:1,minWidth:280}}>

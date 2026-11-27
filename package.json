@@ -13,7 +13,10 @@
     "electron:dist": "powershell -ExecutionPolicy Bypass -File .\\scripts\\build-electron-windows.ps1 -CreateInstaller",
     "electron:dev": "node electron/main.cjs",
     "electron:dir": "powershell -ExecutionPolicy Bypass -File .\\scripts\\build-electron-windows.ps1",
-    "phase1:check": "node scripts/phase1-reliability-check.mjs"
+    "phase1:check": "node scripts/phase1-reliability-check.mjs",
+    "p0:check": "node scripts/p0-production-foundation.mjs",
+    "p6:check": "node scripts/p6-integration-hub-static.mjs",
+    "p7:check": "node scripts/p7-final-certification.mjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",
@@ -36,8 +39,7 @@
     "react-qr-code": "^2.0.15",
     "recharts": "^3.1.2",
     "xlsx": "^0.18.5",
-    "nodemailer": "^7.0.6",
-    "lucide-react": "^0.468.0"
+    "nodemailer": "^7.0.6"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

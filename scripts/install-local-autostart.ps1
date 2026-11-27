@@ -1,12 +1,5 @@
-$ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
-
-Write-Host 'Anaira POS - Local Auto-Start Setup' -ForegroundColor Cyan
-Write-Host ''
-
-& (Join-Path $root 'scripts\install-docker-autostart.ps1')
-& (Join-Path $root 'scripts\install-automatic-sync-autostart.ps1')
-
-Write-Host 'Local auto-start setup completed.' -ForegroundColor Green
-Write-Host 'Windows logon -> Docker Desktop -> Docker Engine ready -> Anaira Sync Worker.' -ForegroundColor Green
+$ErrorActionPreference='Stop'
+$names=@('Anaira POS - Local Docker Stack','Anaira POS - Automatic Bidirectional Sync')
+foreach($name in $names){$task=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;if($task){Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue;Unregister-ScheduledTask -TaskName $name -Confirm:$false}}
+Write-Host 'Cloud-only mode: legacy local Docker/sync auto-start tasks removed; installation disabled.' -ForegroundColor Green
+exit 0

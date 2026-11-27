@@ -6,7 +6,6 @@ import dynamic from "next/dynamic"
 const RealtimeNotificationProvider = dynamic(() => import("@/components/RealtimeNotificationProvider"), { ssr: false })
 const OrderNotificationListener = dynamic(() => import("@/components/OrderNotificationListener"), { ssr: false })
 const CallingRuntimeProvider = dynamic(() => import("@/components/CallingRuntimeProvider"), { ssr: false })
-const CloudOnlyCleanup = dynamic(() => import("@/components/CloudOnlyCleanup"), { ssr: false })
 const CloudPrintAgent = dynamic(() => import("@/components/CloudPrintAgent"), { ssr: false })
 
 /**
@@ -32,7 +31,6 @@ export default function RestaurantRuntimeGate() {
       <RealtimeNotificationProvider />
       <OrderNotificationListener />
       <CallingRuntimeProvider />
-      <CloudOnlyCleanup />
       <CloudPrintAgent />
     </>
   )

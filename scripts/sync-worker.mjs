@@ -1,3 +1,8 @@
+// Permanently disabled in the Cloud-only product build. This worker is retained
+// for source-history compatibility but must not access Docker or Cloud tables.
+console.log("Anaira Cloud-only mode: local-to-cloud worker is disabled.")
+process.exit(0)
+
 import { spawn } from "node:child_process"
 
 const cloudUrl = String(process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "")

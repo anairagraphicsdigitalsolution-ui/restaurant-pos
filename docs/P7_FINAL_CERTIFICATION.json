@@ -1,0 +1,108 @@
+{
+  "phase": "P7",
+  "generated_at": "2026-11-27T07:31:31.420Z",
+  "certified": false,
+  "status": "RELEASE CANDIDATE / NOT PRODUCTION CERTIFIED",
+  "checks": [
+    {
+      "name": "required:package.json",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:next.config.js",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:app",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:lib",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:plugins",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:supabase",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "required:scripts",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "P0",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "Reliability",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "P6",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "production-certification script",
+      "status": "PASS",
+      "evidence": ""
+    },
+    {
+      "name": "package-lock",
+      "status": "PASS",
+      "evidence": "Required for reproducible production installs."
+    },
+    {
+      "name": "production build",
+      "status": "BLOCKED",
+      "evidence": "Not executed: clean dependency installation could not complete in this environment."
+    },
+    {
+      "name": "typecheck",
+      "status": "BLOCKED",
+      "evidence": "Requires installed dependencies."
+    },
+    {
+      "name": "lint",
+      "status": "BLOCKED",
+      "evidence": "Requires installed dependencies."
+    },
+    {
+      "name": "Electron Windows installer",
+      "status": "BLOCKED",
+      "evidence": "Requires Windows build environment."
+    },
+    {
+      "name": "Android Gradle build",
+      "status": "BLOCKED",
+      "evidence": "Requires Android SDK/Gradle distribution access."
+    },
+    {
+      "name": "physical hardware E2E",
+      "status": "BLOCKED",
+      "evidence": "Requires printer/Bluetooth/payment terminal/kiosk/customer display hardware."
+    },
+    {
+      "name": "live Supabase/RLS E2E",
+      "status": "BLOCKED",
+      "evidence": "Requires deployed test project and credentials."
+    },
+    {
+      "name": "cross-product E2E",
+      "status": "BLOCKED",
+      "evidence": "Requires deployed CRM + Restaurant SaaS endpoints."
+    }
+  ]
+}

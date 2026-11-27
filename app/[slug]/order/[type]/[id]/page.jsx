@@ -292,28 +292,54 @@ useEffect(() => {
   return () => { stopped=true; clearInterval(timer); if(channel) void supabasePublic.removeChannel(channel) }
 }, [trackedOrderId, qrSessionToken, slug, type, id, selected?.id])
 
-useEffect(() => {
-
-  if (!banners.length) return
-
-  const timer = setInterval(() => {
-
-    setCurrentBanner(prev =>
-      prev === banners.length - 1
-        ? 0
-        : prev + 1
-    )
-
-  }, 3000)
-
-  return () => clearInterval(timer)
-
-}, [banners])
+// Banner navigation stays user-controlled. The previous 3-second timer
+// re-rendered this entire large ordering page even when the guest was browsing
+// menu items or editing the cart.
 
 async function init() {
+    const cacheKey = `anaira:qr-menu-context:v2:${slug}:${type}:${id}`
+    let hasCachedContext = false
 
-    setLoading(true)
-    setThemeReady(false)
+    const applyContext = (payload) => {
+      const nextRestaurant = payload.restaurant || null
+      setRestaurant(nextRestaurant)
+      setFeedbackEnabled(payload?.feedback_enabled === true)
+      const nextQrThemeEnabled = payload?.theme_runtime?.qr_enabled !== false
+      setQrThemeEnabled(nextQrThemeEnabled)
+
+      const selectedThemeId = payload?.theme_config?.selected
+      const customThemes = Array.isArray(payload?.theme_config?.themes) ? payload.theme_config.themes : []
+      const themePool = [...BRAND_THEMES, ...customThemes]
+      const selectedTheme = themePool.find((item) => item?.id === selectedThemeId) || DEFAULT_THEME
+      applyTheme(nextQrThemeEnabled ? selectedTheme : DEFAULT_THEME)
+
+      setBanners(Array.isArray(payload.banners) ? payload.banners : [])
+      setOffers(Array.isArray(payload.offers) ? payload.offers : [])
+      setMenu(Array.isArray(payload.menu) ? payload.menu : [])
+      setSelected(payload.source || null)
+      setRatingSummary(payload.rating || { average: 0, count: 0 })
+      setPaymentConfig(payload.payment_config || {auto_enabled:false,manual_enabled:false,upi_id:"",manual_qr_image_url:"",merchant_name:""})
+      setAdvancedQrEnabled(payload?.qr_runtime?.advanced_ordering_enabled === true)
+      setThemeReady(true)
+      setLoading(false)
+    }
+
+    // Re-open from a same-tab QR visit instantly with a short-lived public-menu
+    // snapshot, then refresh in the background. Never persist session tokens,
+    // payment credentials, or the full restaurant database row.
+    try {
+      const cached = JSON.parse(window.sessionStorage.getItem(cacheKey) || "null")
+      const freshEnough = cached && Date.now() - Number(cached.savedAt || 0) < 5 * 60 * 1000
+      if (freshEnough && cached.payload?.success) {
+        applyContext(cached.payload)
+        hasCachedContext = true
+      }
+    } catch {}
+
+    if (!hasCachedContext) {
+      setLoading(true)
+      setThemeReady(false)
+    }
     setPageError("")
 
     try {
@@ -338,41 +364,40 @@ async function init() {
         throw new Error(payload?.error || "Restaurant not found")
       }
 
-      const nextRestaurant = payload.restaurant || null
-      setRestaurant(nextRestaurant)
-
-      const nextFeedbackEnabled = payload?.feedback_enabled === true
-      const nextQrThemeEnabled = payload?.theme_runtime?.qr_enabled !== false
-      setFeedbackEnabled(nextFeedbackEnabled)
-      setQrThemeEnabled(nextQrThemeEnabled)
-
-      const selectedThemeId = payload?.theme_config?.selected
-      const customThemes = Array.isArray(payload?.theme_config?.themes)
-        ? payload.theme_config.themes
-        : []
-      const themePool = [...BRAND_THEMES, ...customThemes]
-      const selectedTheme =
-        themePool.find((item) => item?.id === selectedThemeId) || DEFAULT_THEME
-
-      applyTheme(nextQrThemeEnabled ? selectedTheme : DEFAULT_THEME)
-      setThemeReady(true)
-
-      setBanners(payload.banners || [])
-      setOffers(payload.offers || [])
-      setMenu(payload.menu || [])
-      setSelected(payload.source || null)
-      setRatingSummary(payload.rating || { average: 0, count: 0 })
-      setPaymentConfig(payload.payment_config || {auto_enabled:false,manual_enabled:false,upi_id:"",manual_qr_image_url:"",merchant_name:""})
-      setAdvancedQrEnabled(payload?.qr_runtime?.advanced_ordering_enabled === true)
+      applyContext(payload)
+      try {
+        const r = payload.restaurant || {}
+        const safePayload = {
+          ...payload,
+          restaurant: {
+            id: r.id,
+            name: r.name,
+            logo: r.logo,
+            cuisine: r.cuisine,
+            opening_time: r.opening_time,
+            preparation_time_minutes: r.preparation_time_minutes,
+            gst_enabled: r.gst_enabled,
+            gst_rate: r.gst_rate,
+          },
+          payment_config: { auto_enabled: false, manual_enabled: false, merchant_name: String(r.name || "Restaurant") },
+        }
+        window.sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), payload: safePayload }))
+      } catch {}
     } catch (error) {
       console.error("QR INIT ERROR:", error)
-      setFeedbackEnabled(false)
-      setQrThemeEnabled(false)
-      applyTheme(DEFAULT_THEME)
-      setThemeReady(true)
-      setPageError(error?.message || "Unable to load restaurant")
+      if (!hasCachedContext) {
+        setFeedbackEnabled(false)
+        setQrThemeEnabled(false)
+        applyTheme(DEFAULT_THEME)
+        setThemeReady(true)
+        setPageError(error?.message || "Unable to load restaurant")
+      } else {
+        // Keep the already-rendered menu usable when the background refresh
+        // cannot reach the server; the next visit will retry automatically.
+        console.warn("QR MENU BACKGROUND REFRESH FAILED:", error)
+      }
     } finally {
-      setLoading(false)
+      if (!hasCachedContext) setLoading(false)
     }
   }
   function openFood(item){

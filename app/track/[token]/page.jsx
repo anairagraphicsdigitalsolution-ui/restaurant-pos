@@ -1,12 +1,13 @@
 "use client"
-import {useEffect,useMemo,useState} from "react"
+import {useEffect,useMemo,useRef,useState} from "react"
 import {useParams,useSearchParams} from "next/navigation"
 
 export default function PublicOrderTrackingPage(){
  const params=useParams(); const search=useSearchParams(); const token=String(params?.token||""); const orderId=String(search?.get("order_id")||"")
  const [data,setData]=useState(null); const [error,setError]=useState(""); const [busy,setBusy]=useState(""); const [message,setMessage]=useState("")
- const load=async()=>{if(!token||!orderId)return;try{const r=await fetch(`/api/public/qr-status?order_id=${encodeURIComponent(orderId)}&token=${encodeURIComponent(token)}`,{cache:"no-store"});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||"Unable to load order");setData(d);setError("")}catch(e){setError(e.message||"Unable to load order")}}
- useEffect(()=>{load();const t=setInterval(load,8000);return()=>clearInterval(t)},[token,orderId])
+ const loadInFlight=useRef(false)
+ const load=async()=>{if(!token||!orderId||loadInFlight.current)return;loadInFlight.current=true;try{const r=await fetch(`/api/public/qr-status?order_id=${encodeURIComponent(orderId)}&token=${encodeURIComponent(token)}`,{cache:"no-store"});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||"Unable to load order");setData(d);setError("")}catch(e){setError(e.message||"Unable to load order")}finally{loadInFlight.current=false}}
+ useEffect(()=>{load();const tick=()=>{if(document.visibilityState==="visible")load()};const t=setInterval(tick,8000);const onVisible=()=>{if(document.visibilityState==="visible")load()};document.addEventListener("visibilitychange",onVisible);return()=>{clearInterval(t);document.removeEventListener("visibilitychange",onVisible)}},[token,orderId])
  const order=data?.order; const session=data?.session; const restaurant=data?.restaurant
  const paid=String(order?.payment_status||"").toLowerCase()==="paid"; const status=String(order?.status||"pending").toLowerCase()
  const statusText=status.includes("ready")||status==="done"||status==="completed"?"Ready / Done":status.includes("prepar")||status.includes("cook")?"Preparing":status.includes("cancel")?"Cancelled":"Order Received"

@@ -11,6 +11,7 @@ import React, {
 import { supabaseCloud } from "@/lib/supabaseCloud"
 import { FEATURE_PLUGIN_OWNER, pluginOwnerForFeature } from "@/lib/pluginOwnership"
 import { useAuth } from "@/components/AuthProvider"
+import { getTenantRuntimeValue, invalidateTenantRuntimeCache, publishUnreadNotificationCount, setTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 
 
 /* ✅ ADD PROPS TYPE */
@@ -23,7 +24,7 @@ type SidebarProps = {
 // Sidebar is mounted across many dashboard routes. Keep a short-lived
 // tenant-scoped cache so route changes do not repeat identical Supabase reads.
 // Explicit plugin-update events invalidate this cache.
-const SIDEBAR_CACHE_TTL_MS = 15_000
+const SIDEBAR_CACHE_TTL_MS = 120_000
 const SIDEBAR_CACHE_VERSION = "v2"
 const sidebarDataCache = new Map<string, { value: any; cachedAt: number }>()
 
@@ -129,6 +130,7 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
         setPlanName(value.planName || "")
         setPlanEndsAt(value.planEndsAt || "")
         setUnreadNotifications(Number(value.unreadNotifications || 0))
+        publishUnreadNotificationCount(Number(value.unreadNotifications || 0))
         return
       }
 
@@ -145,16 +147,21 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
         .single()
 
         const backgroundRequests = Promise.all([
-          supabaseCloud
-            .from("notifications")
-            .select("id", { count: "exact", head: true })
-            .eq("restaurant_id", resolvedRestaurantId)
-            .is("read_at", null),
-          supabaseCloud.rpc("get_restaurant_plan", { p_restaurant_id: resolvedRestaurantId }),
-          supabaseCloud
-            .from("restaurant_plugins")
-            .select("plugin_code,enabled")
-            .eq("restaurant_id", resolvedRestaurantId),
+          getTenantRuntimeValue<any>(
+            `tenant:${resolvedRestaurantId}:notifications:unread-count`,
+            () => supabaseCloud.from("notifications").select("id", { count: "exact", head: true }).eq("restaurant_id", resolvedRestaurantId).is("read_at", null),
+            10_000,
+          ),
+          getTenantRuntimeValue<any>(
+            `tenant:${resolvedRestaurantId}:plan`,
+            () => supabaseCloud.rpc("get_restaurant_plan", { p_restaurant_id: resolvedRestaurantId }),
+            15_000,
+          ),
+          getTenantRuntimeValue<any>(
+            `tenant:${resolvedRestaurantId}:plugins:all`,
+            () => supabaseCloud.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", resolvedRestaurantId),
+            15_000,
+          ),
           supabaseCloud
             .from("plugin_settings")
             .select("plugin_code,config")
@@ -181,6 +188,7 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
         ] = await backgroundRequests
   
         setUnreadNotifications(unreadCount || 0)
+        publishUnreadNotificationCount(unreadCount || 0)
   
         const plan = planData?.plan || null
         const endsAt = planData?.subscription?.ends_at ? new Date(planData.subscription.ends_at).getTime() : null
@@ -273,10 +281,12 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
     const handler = () => {
       setUnreadNotifications(value => {
         const next = value + 1
+        setTenantRuntimeValue(`tenant:${restaurantId}:notifications:unread-count`, { count: next }, 10_000)
+        publishUnreadNotificationCount(next)
         try {
-          const raw = window.localStorage.getItem(`anaira:sidebar:${restaurantId}`)
+          const raw = window.localStorage.getItem(`anaira:sidebar:${SIDEBAR_CACHE_VERSION}:${restaurantId}`)
           const cached = raw ? JSON.parse(raw) : {}
-          window.localStorage.setItem(`anaira:sidebar:${restaurantId}`, JSON.stringify({ ...cached, unreadNotifications: next }))
+          window.localStorage.setItem(`anaira:sidebar:${SIDEBAR_CACHE_VERSION}:${restaurantId}`, JSON.stringify({ ...cached, unreadNotifications: next, cachedAt: Date.now() }))
         } catch {}
         return next
       })
@@ -287,6 +297,7 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
 
   useEffect(() => {
     const refresh = () => {
+      invalidateTenantRuntimeCache(authRestaurantId)
       fetchData(true)
     }
     window.addEventListener("anaira:plugins-updated", refresh)

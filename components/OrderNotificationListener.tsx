@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { supabaseCloud } from "@/lib/supabaseCloud"
 import { showBrowserNotification } from "@/lib/browserNotifications"
 import { useAuth } from "@/components/AuthProvider"
+import { getTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 
 type Notice = {
   id: string
@@ -111,23 +112,27 @@ export default function OrderNotificationListener({ user: propUser, restaurantId
     if (!user || !restaurantId || role === "super_admin") return
 
     void (async () => {
-      const [{ data: plugin }, { data: cfg }] = await Promise.all([
-        supabaseCloud.from("restaurant_plugins")
-          .select("enabled")
-          .eq("restaurant_id", restaurantId)
-          .eq("plugin_code", "smart-notifications")
-          .maybeSingle(),
-        supabaseCloud.from("plugin_settings")
-          .select("config")
-          .eq("restaurant_id", restaurantId)
-          .eq("plugin_code", "smart-notifications")
-          .maybeSingle()
-      ])
+      const { data: pluginRows } = await getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:plugins:all`,
+        () => supabaseCloud.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", restaurantId),
+        15_000,
+      )
       if (cancelled) return
 
-      const enabled = plugin?.enabled !== false
+      const plugin = (pluginRows || []).find((row: any) => row.plugin_code === "smart-notifications")
+      if (plugin?.enabled === false) {
+        smartEnabledRef.current = false
+        return
+      }
+
+      const { data: cfg } = await getTenantRuntimeValue<any>(
+        `tenant:${restaurantId}:plugin-settings:smart-notifications`,
+        () => supabaseCloud.from("plugin_settings").select("config").eq("restaurant_id", restaurantId).eq("plugin_code", "smart-notifications").maybeSingle(),
+        15_000,
+      )
+      if (cancelled) return
       const settings = { ...smartSettingsRef.current, ...(cfg?.config || {}) }
-      smartEnabledRef.current = enabled
+      smartEnabledRef.current = true
       smartSettingsRef.current = settings
     })()
     const handler = (event: Event) => {

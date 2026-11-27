@@ -17,6 +17,16 @@ import org.json.JSONObject;
 public class AnairaLocalDbPlugin extends Plugin {
     private LocalDb db;
 
+    @Override
+    public void load() {
+        super.load();
+        // Cancel jobs persisted by older installations as soon as this plugin
+        // is initialized. This build is cloud-only; local SQLite remains only
+        // as a dormant compatibility store and is not synchronized.
+        AnairaSyncSession.clear(getContext());
+        AnairaSyncWorker.cancelScheduled(getContext());
+    }
+
     private LocalDb db() {
         if (db == null) db = new LocalDb(getContext());
         return db;
@@ -70,28 +80,32 @@ public class AnairaLocalDbPlugin extends Plugin {
 
     @PluginMethod
     public void setSyncSession(PluginCall call) {
-        String restaurantId = call.getString("restaurantId", "");
-        String token = call.getString("token", "");
-        String apiBase = call.getString("apiBase", "https://www.anairapos.in");
-        if (restaurantId.isEmpty() || token.isEmpty()) { call.reject("restaurantId and token are required"); return; }
-        try {
-            AnairaSyncSession.save(getContext(), restaurantId, token, apiBase);
-            AnairaSyncWorker.schedule(getContext());
-            AnairaSyncWorker.runNow(getContext());
-            JSObject out = new JSObject(); out.put("success", true); out.put("scheduled", true); call.resolve(out);
-        } catch (Exception e) { call.reject(e.getMessage()); }
+        // Cloud-only deployment: do not persist credentials for background
+        // local-to-cloud sync and cancel any jobs left by an older app version.
+        AnairaSyncSession.clear(getContext());
+        AnairaSyncWorker.cancelScheduled(getContext());
+        JSObject out = new JSObject();
+        out.put("success", true);
+        out.put("scheduled", false);
+        out.put("mode", "cloud-only");
+        call.resolve(out);
     }
 
     @PluginMethod
     public void clearSyncSession(PluginCall call) {
         AnairaSyncSession.clear(getContext());
+        AnairaSyncWorker.cancelScheduled(getContext());
         call.resolve();
     }
 
     @PluginMethod
     public void syncNow(PluginCall call) {
-        AnairaSyncWorker.runNow(getContext());
-        JSObject out = new JSObject(); out.put("success", true); call.resolve(out);
+        AnairaSyncWorker.cancelScheduled(getContext());
+        JSObject out = new JSObject();
+        out.put("success", true);
+        out.put("scheduled", false);
+        out.put("mode", "cloud-only");
+        call.resolve(out);
     }
 
     @PluginMethod

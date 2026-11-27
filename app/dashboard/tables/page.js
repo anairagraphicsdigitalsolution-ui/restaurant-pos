@@ -38,13 +38,20 @@ export default function TablesPage() {
         })
         .subscribe()
 
-      timer = setInterval(() => load(authRestaurantId), 30000)
+      timer = setInterval(() => {
+        if (document.visibilityState === "visible") load(authRestaurantId)
+      }, 30000)
+      const onVisible = () => { if (document.visibilityState === "visible") load(authRestaurantId) }
+      document.addEventListener("visibilitychange", onVisible)
+      cleanupVisibility = () => document.removeEventListener("visibilitychange", onVisible)
     }
+    let cleanupVisibility = () => {}
     init()
 
     return () => {
       if (timer) clearInterval(timer)
       clearTimeout(refreshTimer)
+      cleanupVisibility()
       if (channel) supabaseCloud.removeChannel(channel)
     }
   }, [authLoading, authRestaurantId])

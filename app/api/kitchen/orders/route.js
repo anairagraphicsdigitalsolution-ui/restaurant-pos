@@ -8,19 +8,12 @@ export async function GET(req) {
   try {
     const user = await requireApiUser(req)
 
-    const { data: profile, error: profileError } = await supabaseCloudAdmin
-      .from("profiles")
-      .select("restaurant_id,role")
-      .eq("id", user.id)
-      .maybeSingle()
-
-    // Profiles created before the current Super Admin flow may not have
-    // restaurant_id populated even though the auth user has the restaurant
-    // metadata written at account creation time. Resolve both paths.
+    // requireApiUser already validates the Cloud token and resolves the canonical
+    // profile role + restaurant_id. Do not issue a second identical profile query.
     const metadataRestaurantId = user.user_metadata?.restaurant_id || null
-    const rid = profile?.restaurant_id || metadataRestaurantId
+    const rid = user.restaurant_id || metadataRestaurantId
 
-    if (profileError || !rid) {
+    if (!rid) {
       return Response.json(
         { success: false, error: "Restaurant not found for user" },
         { status: 403 }
@@ -89,9 +82,19 @@ export async function GET(req) {
     const roomMap = Object.fromEntries((rooms || []).map(r => [r.id, r.room_number]))
     const menuMap = Object.fromEntries((menuItems || []).map(m => [m.id, m.name]))
 
+    // Group order items once. Filtering the complete item array for every
+    // order made this endpoint O(orders × items), which becomes expensive on
+    // busy kitchens and after each realtime refresh.
+    const itemsByOrder = new Map()
+    for (const item of orderItems || []) {
+      if (!item.order_id) continue
+      const bucket = itemsByOrder.get(item.order_id)
+      if (bucket) bucket.push(item)
+      else itemsByOrder.set(item.order_id, [item])
+    }
+
     const result = (orders || []).map(order => {
-      const items = (orderItems || [])
-        .filter(item => item.order_id === order.id)
+      const items = (itemsByOrder.get(order.id) || [])
         .map(item => ({
           ...item,
           name: item.item_name || menuMap[item.item_id] || "Item"

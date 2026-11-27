@@ -61,14 +61,16 @@ export async function GET(req) {
     const source = sourceRows?.[0]
     if (!source?.id) throw new Error("QR source not found")
 
-    // QR plugin is still authoritative, but we deliberately avoid the plan
-    // feature RPC here. A stale/broken RPC must not prevent the menu from
-    // opening when the QR plugin itself is enabled.
-    // Fetch plugin/settings state in batches. The previous implementation made
-    // separate round trips for every plugin and setting even though all of them
-    // belong to the same restaurant. Fewer HTTP/PostgREST requests matters more
-    // than the tiny SQL execution time for a public QR scan.
-    const [{ data: pluginRows, error: pluginError }, { data: settingRows, error: settingsError }] = await Promise.all([
+    // Fetch all restaurant-scoped QR data in parallel. Previously plugin rows/settings
+    // were awaited before the menu, variants, offers and banners even started.
+    const [
+      pluginResult,
+      settingsResult,
+      menuResult,
+      variantResult,
+      offersResult,
+      bannersResult,
+    ] = await Promise.all([
       supabaseCloudAdmin.from("restaurant_plugins")
         .select("plugin_code,enabled")
         .eq("restaurant_id", restaurant.id)
@@ -77,34 +79,29 @@ export async function GET(req) {
         .select("plugin_code,config")
         .eq("restaurant_id", restaurant.id)
         .in("plugin_code", ["theme-branding", "offers"]),
-    ])
-
-    if (pluginError) throw pluginError
-    if (settingsError) console.warn("QR SETTINGS:", settingsError)
-
-    const qrPlugins = (pluginRows || []).filter(row => ["qr-ordering-pro"].includes(row.plugin_code) && row.enabled === true)
-    if (!qrPlugins.length) {
-      return Response.json({ success: false, error: "QR Menu plugin is disabled. Ask Super Admin to activate it." }, { status: 403, headers: { "Cache-Control": "no-store" } })
-    }
-
-    const advancedQrOrderingEnabled = qrPlugins.length > 0
-    const pluginEnabled = code => (pluginRows || []).find(row => row.plugin_code === code)?.enabled === true
-    const settingConfig = code => (settingRows || []).find(row => row.plugin_code === code)?.config || null
-
-    // Only use columns that are already part of the existing menu schema.
-    // In particular, do NOT filter on menu_items.active: this installation
-    // does not have that column.
-    const [menuResult, variantResult, offersResult, bannersResult] = await Promise.all([
       supabaseCloudAdmin.from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("name"),
       supabaseCloudAdmin.from("menu_variants").select("id,menu_item_id,name,price_delta,active,created_at").eq("restaurant_id", restaurant.id).eq("active", true).order("created_at"),
       supabaseCloudAdmin.from("offers").select("*").eq("restaurant_id", restaurant.id).order("created_at", { ascending: false }),
       supabaseCloudAdmin.from("restaurant_banners").select("*").eq("restaurant_id", restaurant.id).order("sort_order").order("created_at"),
     ])
 
+    const { data: pluginRows, error: pluginError } = pluginResult
+    const { data: settingRows, error: settingsError } = settingsResult
+    if (pluginError) throw pluginError
+    if (settingsError) console.warn("QR SETTINGS:", settingsError)
     if (menuResult.error) throw menuResult.error
     if (variantResult.error) throw variantResult.error
     if (offersResult.error) console.warn("QR OFFERS:", offersResult.error)
     if (bannersResult.error) console.warn("QR BANNERS:", bannersResult.error)
+
+    const qrPlugins = (pluginRows || []).filter(row => row.plugin_code === "qr-ordering-pro" && row.enabled === true)
+    if (!qrPlugins.length) {
+      return Response.json({ success: false, error: "QR Menu plugin is disabled. Ask Super Admin to activate it." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+    }
+
+    const advancedQrOrderingEnabled = true
+    const pluginEnabled = code => (pluginRows || []).find(row => row.plugin_code === code)?.enabled === true
+    const settingConfig = code => (settingRows || []).find(row => row.plugin_code === code)?.config || null
 
     const variantsByItem = {}
     for (const variant of variantResult.data || []) {
@@ -141,39 +138,41 @@ export async function GET(req) {
       }
     }
 
-    if (offers.length) {
-      const offerIds = offers.map(o => o.id).filter(Boolean)
-      const { data: mappings, error: mappingError } = await supabaseCloudAdmin
-        .from("offer_products")
-        .select("offer_id,menu_item_id,variant_id")
-        .in("offer_id", offerIds)
-      if (mappingError) console.warn("QR OFFER PRODUCTS:", mappingError)
-      const byOffer = {}
-      for (const row of mappings || []) {
-        if (!byOffer[row.offer_id]) byOffer[row.offer_id] = []
-        byOffer[row.offer_id].push({ menu_item_id: row.menu_item_id, variant_id: row.variant_id || null })
-      }
-      offers = offers.map(o => ({ ...o, offer_products: byOffer[o.id] || [] }))
-    }
-
     const themeBrandingEnabled = pluginEnabled("theme-branding")
     const themeScope = String(settingConfig("theme-branding")?.theme_scope || "both").toLowerCase()
     const qrThemeEnabled = themeBrandingEnabled && ["qr", "both"].includes(themeScope)
     const brandingEnabled = themeBrandingEnabled
     const feedbackEnabled = pluginEnabled("operations-hub")
 
+    // Offer mapping and optional feedback are independent; run them together.
+    const offerIds = offers.map(o => o.id).filter(Boolean)
+    const [mappingResult, feedbackResult] = await Promise.all([
+      offers.length
+        ? supabaseCloudAdmin.from("offer_products")
+            .select("offer_id,menu_item_id,variant_id")
+            .in("offer_id", offerIds)
+        : Promise.resolve({ data: [], error: null }),
+      feedbackEnabled
+        ? supabaseCloudAdmin.from("customer_feedback")
+            .select("rating")
+            .eq("restaurant_id", restaurant.id)
+            .limit(500)
+        : Promise.resolve({ data: [], error: null }),
+    ])
+
+    if (mappingResult.error) console.warn("QR OFFER PRODUCTS:", mappingResult.error)
+    const byOffer = {}
+    for (const row of mappingResult.data || []) {
+      if (!byOffer[row.offer_id]) byOffer[row.offer_id] = []
+      byOffer[row.offer_id].push({ menu_item_id: row.menu_item_id, variant_id: row.variant_id || null })
+    }
+    offers = offers.map(o => ({ ...o, offer_products: byOffer[o.id] || [] }))
+
     let rating = { average: 0, count: 0 }
-    if (feedbackEnabled) {
-      const { data: feedbackRows, error: feedbackError } = await supabaseCloudAdmin
-        .from("customer_feedback")
-        .select("rating")
-        .eq("restaurant_id", restaurant.id)
-        .limit(500)
-      if (!feedbackError) {
-        const rows = feedbackRows || []
-        const total = rows.reduce((sum, row) => sum + Number(row.rating || 0), 0)
-        rating = { average: rows.length ? Number((total / rows.length).toFixed(1)) : 0, count: rows.length }
-      }
+    if (!feedbackResult.error) {
+      const rows = feedbackResult.data || []
+      const total = rows.reduce((sum, row) => sum + Number(row.rating || 0), 0)
+      rating = { average: rows.length ? Number((total / rows.length).toFixed(1)) : 0, count: rows.length }
     }
 
     const publicRestaurant = { ...restaurant }

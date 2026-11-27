@@ -23,6 +23,7 @@ export default function RealtimeNotificationProvider() {
   useEffect(() => {
     let cancelled = false
     let retryTimer: ReturnType<typeof setTimeout> | null = null
+    let retryAttempt = 0
 
     const cleanupChannel = async () => {
       const channel = channelRef.current
@@ -51,10 +52,12 @@ export default function RealtimeNotificationProvider() {
             if (!cancelled && row) window.dispatchEvent(new CustomEvent("anaira:notification", { detail: row }))
           })
           .subscribe(status => {
-            if (status === "SUBSCRIBED") return
+            if (status === "SUBSCRIBED") { retryAttempt = 0; return }
             if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
               if (retryTimer) clearTimeout(retryTimer)
-              retryTimer = setTimeout(start, 4000)
+              const delay = Math.min(60000, 4000 * (2 ** retryAttempt))
+              retryAttempt = Math.min(retryAttempt + 1, 4)
+              retryTimer = setTimeout(start, delay)
             }
           })
         channelRef.current = channel
