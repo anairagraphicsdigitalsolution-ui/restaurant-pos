@@ -207,12 +207,12 @@ export default function QRPrintCenter({ superAdmin = false }) {
   }, [restaurant, restaurants, restaurantId])
 
   function qrUrl(type, id) {
-    const base = typeof window !== "undefined"
-      ? window.location.origin
-      : PUBLIC_BASE
     const slug = selectedRestaurant?.slug
-    if (!slug) return ""
-    return `${base}/${encodeURIComponent(slug)}/order/${type}/${encodeURIComponent(id)}`
+    if (!slug || !id) return ""
+
+    // Customer QR codes must always use the production public domain.
+    // Never embed a Vercel preview/deployment URL, which may be SSO-protected.
+    return `${PUBLIC_BASE}/${encodeURIComponent(slug)}/order/${type}/${encodeURIComponent(id)}`
   }
 
   function handlePrint() {
