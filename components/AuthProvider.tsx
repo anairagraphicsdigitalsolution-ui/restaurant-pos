@@ -109,6 +109,15 @@ function canAccess(role: Role, pathname: string, staffPermissions: Record<string
   return false
 }
 
+
+
+// Lightweight production-safe timing: logs durations only, never user or tenant data.
+function logAuthPerformance(phase: string, startedAt: number) {
+  if (typeof performance === "undefined") return
+  const durationMs = Math.round(performance.now() - startedAt)
+  console.info(`[AnairaPerf] auth.${phase} ${durationMs}ms`)
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -235,6 +244,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       return
     }
 
+    const authSyncStartedAt = typeof performance !== "undefined" ? performance.now() : 0
     syncInFlight.current = true
     syncingUserIdRef.current = knownUser?.id ?? (knownUser === null ? null : undefined)
     if (!bootstrapped.current) setLoading(true)
@@ -242,6 +252,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     try {
       let currentUser = knownUser
       let usedFastBootstrap = false
+      const identityStartedAt = typeof performance !== "undefined" ? performance.now() : 0
       if (knownUser === undefined) {
         // After the first successful sync, pathname changes should reuse the
         // current auth user instead of asking Supabase Auth again.
@@ -286,6 +297,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         }
       }
 
+      if (identityStartedAt) logAuthPerformance("identity-resolution", identityStartedAt)
       currentUserRef.current = currentUser || null
       setUser(currentUser)
 
@@ -308,7 +320,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       // The cached bootstrap is only a render-time optimization. Always
       // validate it against Supabase before treating it as authoritative.
       if (!profile) {
+        const profileStartedAt = typeof performance !== "undefined" ? performance.now() : 0
         profile = await getProfile(currentUser.id, currentUser)
+        if (profileStartedAt) logAuthPerformance("profile-and-tenant-validation", profileStartedAt)
         if (profile) {
           profileCacheRef.current = { userId: currentUser.id, profile }
         }
@@ -356,7 +370,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           cachedAt: Date.now(),
         }))
       } catch {}
+      const metadataCacheStartedAt = typeof performance !== "undefined" ? performance.now() : 0
       await cacheOfflineAuthState(currentUser, profile).catch(() => {})
+      if (metadataCacheStartedAt) logAuthPerformance("metadata-cache-writes", metadataCacheStartedAt)
 
       if (pathname === "/login") {
         // Keep the auth gate in its loading state until the role dashboard
@@ -369,6 +385,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
       let resolvedStaffPermissions: Record<string, boolean> = {}
       if (profile.role === "staff" && profile.restaurantId && !isOfflineRuntime()) {
+        const permissionsStartedAt = typeof performance !== "undefined" ? performance.now() : 0
         const { data: permissionRows } = await supabase
           .from("staff_permissions")
           .select("permission_key,enabled")
@@ -378,6 +395,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           resolvedStaffPermissions[row.permission_key] = row.enabled === true
         }
         setStaffPermissions(resolvedStaffPermissions)
+        if (permissionsStartedAt) logAuthPerformance("staff-permissions", permissionsStartedAt)
       } else {
         setStaffPermissions({})
       }
@@ -395,12 +413,14 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       ) {
         const ownerPlugin = pluginOwnerForFeature(requiredFeature)
 
+        const pluginCheckStartedAt = typeof performance !== "undefined" ? performance.now() : 0
         const { data: pluginRows, error: pluginError } = await getTenantRuntimeValue<any>(
           `tenant:${profile.restaurantId}:plugins:all`,
           () => supabase.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", profile.restaurantId),
           15_000,
         )
 
+        if (pluginCheckStartedAt) logAuthPerformance("plugin-feature-check", pluginCheckStartedAt)
         if (pluginError) console.warn("PLUGIN FEATURE CHECK:", pluginError)
         pluginFeatureEnabled = (pluginRows || []).some((row: any) => row.plugin_code === ownerPlugin && row.enabled === true)
       }
@@ -432,6 +452,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         if (isInternalPath(pathname)) router.replace("/login")
       }
     } finally {
+      if (authSyncStartedAt) logAuthPerformance("total-sync", authSyncStartedAt)
       bootstrapped.current = true
       syncInFlight.current = false
       syncingUserIdRef.current = undefined
