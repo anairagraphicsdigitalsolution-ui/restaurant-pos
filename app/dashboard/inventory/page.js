@@ -309,48 +309,67 @@ setLoading(false)
     setEditingId(null)
   }
 
-  else{
+  else {
+    const initialQuantity = Number(qty)
+    if (!Number.isFinite(initialQuantity) || initialQuantity < 0) {
+      alert("Enter a valid non-negative quantity")
+      return
+    }
 
-    await supabaseCloud
+    // Create the catalogue item at zero stock first. Opening stock is then
+    // recorded through the trusted adjustment RPC like later stock changes.
+    const { data: createdItem, error: createError } = await supabaseCloud
+      .from("inventory")
+      .insert([{
+        name,
+        restaurant_id: restaurant.id,
+        quantity: 0,
+        unit,
+        category,
+        supplier,
+        min_stock: Number(minStock),
+        sku: Math.random().toString(36).substring(2, 8).toUpperCase(),
+        cost_price: Number(costPrice) || 0,
+        expiry_date: expiryDate || null,
+        notes,
+        created_at: new Date().toISOString()
+      }])
+      .select("id")
+      .single()
 
-.from("inventory")
+    if (createError || !createdItem?.id) {
+      alert(createError?.message || "Unable to create inventory item")
+      return
+    }
 
-.insert([
+    if (initialQuantity > 0) {
+      try {
+        const { data: sessionData } = await supabaseCloud.auth.getSession()
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error("Login session expired")
 
-{
-name,
-restaurant_id:restaurant.id,
-quantity:Number(qty),
-unit,
-
-category,
-
-supplier,
-
-min_stock:Number(minStock),
-
-sku:
-
-Math.random()
-
-.toString(36)
-
-.substring(2,8)
-
-.toUpperCase(),
-
-cost_price:Number(costPrice)||0,
-
-expiry_date:expiryDate,
-
-notes:notes,
-
-created_at:new Date().toISOString()
-
-}
-
-])
-
+        const response = await fetch("/api/inventory/adjust", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            inventory_id: createdItem.id,
+            delta: initialQuantity,
+            reason: "Opening stock"
+          })
+        })
+        const result = await response.json()
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || "Opening stock could not be recorded")
+        }
+      } catch (error) {
+        alert(`Item created with zero stock. Opening stock was not recorded: ${error.message}`)
+        await fetchItems()
+        return
+      }
+    }
   }
 
   setName("")
