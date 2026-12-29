@@ -9,6 +9,7 @@ import { connectBluetoothThermalPrinter, disconnectBluetoothThermalPrinter, disc
 import { enqueueCloudPrintJob } from "@/lib/cloudPrintQueue"
 import Sidebar from "@/components/Sidebar"
 import { useAuth } from "@/components/AuthProvider"
+import AnairaLoader from "@/components/AnairaLoader"
 
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -1206,7 +1207,7 @@ export default function OrderPage() {
 
   const sourceLabel = type === "table" ? (selected ? `Table ${selected.table_number}` : "Select Table") : type === "room" ? (selected ? `Room ${selected.room_number}` : "Select Room") : type === "delivery" ? "Delivery" : "Takeaway"
 
-  if (loading) return <div className="pos-loading">Loading Anaira POS…</div>
+  if (loading) return <AnairaLoader label="Loading your restaurant POS…" />
   if (error) return <div className="pos-error"><strong>{error}</strong><button type="button" onClick={handleBackToDashboard}>← Back to Dashboard</button></div>
 
   return (

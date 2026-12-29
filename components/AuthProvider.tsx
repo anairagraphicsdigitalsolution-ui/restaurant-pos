@@ -8,6 +8,7 @@ import { supabase, supabaseCloud } from "@/lib/supabase"
 import { mobileDbMetaGet, mobileDbMetaPut } from "@/lib/mobileLocalDb"
 import Sidebar from "@/components/Sidebar"
 import AppUtilities from "@/components/AppUtilities"
+import AnairaLoader from "@/components/AnairaLoader"
 
 type Role = "staff" | "admin" | "super_admin" | ""
 type AuthContextValue = {
@@ -517,12 +518,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
   if (loading) {
     return (
-      <div className="app-loading">
-        <div className="app-loading-card">
-          <div className="app-spinner" />
-          <strong>Loading Anaira POS…</strong>
-        </div>
-      </div>
+      <AnairaLoader label="Verifying your secure workspace…" />
     )
   }
 
