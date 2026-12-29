@@ -17,7 +17,7 @@ const TABS = [
   ["permissions", "🔐 Permissions"],
 ]
 
-const PERMS = ["orders", "kitchen", "billing", "tables", "inventory", "customers", "expenses", "attendance", "reports", "settings"]
+const PERMS = ["orders", "kitchen", "billing", "tables", "inventory", "purchasing", "customers", "expenses", "attendance", "reports", "settings"]
 const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`
 
 export default function BusinessOperations() {
