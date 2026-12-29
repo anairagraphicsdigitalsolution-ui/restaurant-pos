@@ -1,11 +1,13 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
 export async function POST(req) {
   try {
     const user = await requireApiUser(req)
+    await requireStaffPermission(user, user.restaurant_id, "inventory")
     const body = await req.json()
 
     const inventoryId = String(body?.inventory_id || "").trim()
@@ -29,9 +31,8 @@ export async function POST(req) {
 
     return Response.json({ success: true, inventory: data })
   } catch (error) {
-    return Response.json(
-      { success: false, error: error.message || "Inventory update failed" },
-      { status: 401 }
-    )
+    const message = error.message || "Inventory update failed"
+    const status = message.includes("permission required") ? 403 : message.includes("Authentication") || message.includes("session") ? 401 : 400
+    return Response.json({ success: false, error: message }, { status })
   }
 }
