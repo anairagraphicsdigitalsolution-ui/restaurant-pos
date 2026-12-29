@@ -2785,3 +2785,34 @@ html[data-theme] tr {
   }
 }
 
+
+
+/* Shared Anaira branded loading experience */
+.anaira-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, rgba(24, 82, 58, .22), transparent 48%), #080d0b;
+  color: #f8f5e9;
+  font-family: Inter, Arial, sans-serif;
+}
+.anaira-loading__content { display: grid; justify-items: center; gap: 13px; width: min(100%, 320px); text-align: center; }
+.anaira-loading__logo-wrap { position: relative; display: grid; place-items: center; width: 112px; height: 112px; margin-bottom: 4px; }
+.anaira-loading__logo { position: relative; z-index: 1; width: 64px; height: 64px; object-fit: contain; border-radius: 16px; filter: drop-shadow(0 0 18px rgba(220, 177, 76, .22)); }
+.anaira-loading__orbit { position: absolute; inset: 7px; border: 1px solid rgba(214, 174, 79, .5); border-radius: 50%; animation: anaira-loader-spin 3.2s linear infinite; }
+.anaira-loading__orbit--one { border-left-color: transparent; border-right-color: transparent; }
+.anaira-loading__orbit--two { inset: 17px 1px; border-color: rgba(35, 142, 91, .6); border-top-color: transparent; border-bottom-color: transparent; animation-direction: reverse; animation-duration: 2.4s; }
+.anaira-loading__brand { color: #e7c36d; font-size: 17px; font-weight: 800; letter-spacing: .22em; }
+.anaira-loading__brand span { color: #f7f4eb; font-weight: 500; }
+.anaira-loading__label { color: rgba(244, 241, 229, .68); font-size: 12px; letter-spacing: .025em; }
+.anaira-loading__track { width: 156px; height: 3px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }
+.anaira-loading__track span { display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b88a35, #f4d887); animation: anaira-loader-progress 1.35s ease-in-out infinite; }
+@keyframes anaira-loader-spin { to { transform: rotate(360deg); } }
+@keyframes anaira-loader-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) {
+  .anaira-loading__orbit, .anaira-loading__track span { animation: none; }
+}
