@@ -2634,3 +2634,154 @@ html[data-theme] tr {
 @media (max-width: 520px){
   .advanced-analytics-grid-4{grid-template-columns:1fr !important}
 }
+
+/* Anaira premium branded loading experience.
+   Reuses the existing loader hooks so auth and route behaviour stay unchanged. */
+.app-loading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(190, 145, 38, .13), transparent 34%),
+    radial-gradient(ellipse at 50% 100%, rgba(131, 36, 30, .10), transparent 42%),
+    #04150d;
+  color: #f7f3e8;
+}
+
+.app-loading::before,
+.app-loading::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(78vw, 560px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(218, 174, 65, .10);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.app-loading::before {
+  animation: anaira-loader-orbit 18s linear infinite;
+}
+
+.app-loading::after {
+  width: min(58vw, 410px);
+  border-color: rgba(131, 36, 30, .13);
+  animation: anaira-loader-orbit 24s linear infinite reverse;
+}
+
+.app-loading-card {
+  position: relative;
+  width: min(100%, 390px);
+  padding: 34px 30px 28px;
+  overflow: hidden;
+  border: 1px solid rgba(213, 170, 61, .34);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(7, 31, 19, .97), rgba(3, 17, 11, .98));
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255,255,255,.06), 0 0 42px rgba(190,145,38,.08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.app-loading-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d6ad45, transparent);
+  opacity: .85;
+}
+
+.app-spinner {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent url("/Logo.png") center / contain no-repeat;
+  filter: drop-shadow(0 12px 22px rgba(0,0,0,.42)) drop-shadow(0 0 12px rgba(214,173,69,.18));
+  transform-style: preserve-3d;
+  animation: anaira-logo-float 3.8s ease-in-out infinite, anaira-logo-turn 8s ease-in-out infinite;
+}
+
+.app-spinner::before,
+.app-spinner::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.app-spinner::before {
+  border: 2px solid transparent;
+  border-top-color: #d8ad42;
+  border-right-color: rgba(216,173,66,.25);
+  box-shadow: 0 0 18px rgba(216,173,66,.13);
+  animation: anaira-loader-orbit 2.4s linear infinite;
+}
+
+.app-spinner::after {
+  inset: -17px;
+  border: 1px solid rgba(131, 36, 30, .72);
+  border-left-color: transparent;
+  border-bottom-color: rgba(131, 36, 30, .18);
+  animation: anaira-loader-orbit 4.2s linear infinite reverse;
+}
+
+.app-loading-card strong {
+  display: block;
+  color: #f4d47a;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .025em;
+  line-height: 1.5;
+  text-shadow: 0 1px 12px rgba(214,173,69,.14);
+}
+
+.app-loading-card strong::after {
+  content: "ANAIRA  •  RESTAURANT POS";
+  display: block;
+  margin-top: 8px;
+  color: rgba(235, 239, 229, .62);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .22em;
+}
+
+@keyframes anaira-loader-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes anaira-logo-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+
+@keyframes anaira-logo-turn {
+  0%, 100% { rotate: y -8deg; }
+  50% { rotate: y 8deg; }
+}
+
+@media (max-width: 520px) {
+  .app-loading { padding: 18px; }
+  .app-loading-card { width: min(100%, 340px); padding: 30px 22px 25px; border-radius: 24px; }
+  .app-spinner { width: 116px; height: 116px; margin-bottom: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-spinner,
+  .app-spinner::before,
+  .app-spinner::after,
+  .app-loading::before,
+  .app-loading::after {
+    animation: none !important;
+  }
+}
+
