@@ -30,7 +30,7 @@ export default function Login() {
 
   async function handleLogin() {
     if (!email.trim() || !password) {
-      setErrorMsg("Enter email & password")
+      setErrorMsg("Enter your login ID and password")
       setSuccessMsg("")
       return
     }
@@ -48,11 +48,25 @@ export default function Login() {
         authIdentifier = loginIdentifier.replace(/[\s()-]/g, "")
         if (!authIdentifier.startsWith("+")) authIdentifier = "+91" + authIdentifier
       } else if (!loginIdentifier.includes("@")) {
-        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:loginIdentifier}) })
-        const lp = await lookup.json().catch(()=>({}))
-        if (!lookup.ok || (!lp?.email && !lp?.phone)) { setErrorMsg(lp?.error || "Login ID not found"); setLoading(false); return }
-        authIdentifier = lp.phone || lp.email
-        authMode = lp.phone ? "phone" : "email"
+        const lookup = await fetch("/api/auth/username-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ identifier: loginIdentifier, password }),
+        })
+        const lp = await lookup.json().catch(() => ({}))
+        if (!lookup.ok || !lp?.session?.access_token || !lp?.session?.refresh_token) {
+          setErrorMsg(lp?.error || "Invalid login ID or password")
+          setLoading(false)
+          return
+        }
+        const { data, error } = await supabaseCloud.auth.setSession(lp.session)
+        if (error || !data?.user) {
+          setErrorMsg("❌ Invalid login ID or password")
+          setLoading(false)
+          return
+        }
+        return
       }
       const { data, error } = await supabaseCloud.auth.signInWithPassword({
         ...(authMode === "phone" ? { phone: authIdentifier } : { email: authIdentifier.toLowerCase() }),
@@ -95,12 +109,11 @@ export default function Login() {
 
     try {
 
-      let resetEmail = email.trim().toLowerCase()
+      const resetEmail = email.trim().toLowerCase()
       if (!resetEmail.includes("@")) {
-        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:resetEmail,password:"placeholder"}) })
-        const lp = await lookup.json().catch(()=>({}))
-        if (!lookup.ok || !lp?.email) { setErrorMsg(lp?.error || "Username not found"); setResetLoading(false); return }
-        resetEmail = lp.email
+        setErrorMsg("For password recovery, enter the registered email address. Username/phone recovery is not available yet.")
+        setResetLoading(false)
+        return
       }
 
       const siteUrl =
