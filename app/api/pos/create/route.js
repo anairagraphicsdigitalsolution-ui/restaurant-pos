@@ -278,6 +278,8 @@ export async function POST(req) {
       }
 
       const requestedModifiers = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
+      const requestedIds = requestedModifiers.map(choice => cleanText(choice?.id, 80))
+      if (requestedIds.some(id => !id) || new Set(requestedIds).size !== requestedIds.length) throw new Error("Duplicate or invalid modifier selection")
       const modifiers = requestedModifiers.map(choice => {
         const modifier = modifierMap.get(cleanText(choice?.id, 80))
         if (!modifier || !modifierLinksByItem.get(itemId)?.has(modifier.group_id) || !groupMap.has(modifier.group_id)) throw new Error("Selected modifier is unavailable or not assigned to this menu item")
@@ -306,7 +308,7 @@ export async function POST(req) {
         quantity,
         item_name: cleanText(variantName ? `${menuItem.name} — ${variantName}` : (item.item_name || item.name || menuItem.name), 200),
         unit_price: effectivePrice,
-        line_total: (effectivePrice + modifierTotal) * quantity,
+        line_total: effectivePrice * quantity,
         cooking_request: cleanText(item.cooking_request, 500)
       }
     })
@@ -361,7 +363,14 @@ export async function POST(req) {
     // Persist server-authoritative totals. The client does not need to send
     // trusted prices, and running-order cards should never show ₹0 because a
     // client omitted subtotal/total fields.
-    const serverSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
+    // Store base/variant amount in line_total; add modifier snapshots once.
+    // This matches stage3_finalize_order's modifier × item-quantity formula.
+    const baseSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
+    const modifierSubtotal = modifierRows.reduce((sum, row) => {
+      const itemIndex = insertedItems.findIndex(inserted => inserted.id === row.order_item_id)
+      return sum + Number(row.price || 0) * Number(row.quantity || 1) * Number(orderItems[itemIndex]?.quantity || 1)
+    }, 0)
+    const serverSubtotal = baseSubtotal + modifierSubtotal
     const discount = Math.max(0, Number(body?.discount_amount || 0))
     const tax = Math.max(0, Number(body?.tax_amount || 0))
     const deliveryCharge = Math.max(0, Number(body?.delivery_charge || 0))
