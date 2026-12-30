@@ -238,6 +238,18 @@ export async function POST(req) {
 
     const menuMap = new Map((menuRows || []).map(row => [row.id, row]))
     const variantMap = new Map((variantRows || []).map(row => [row.id, row]))
+    const modifierIds = [...new Set(items.flatMap(item => (Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []).map(m => cleanText(m?.id, 80)).filter(Boolean)))]
+    const { data: modifierRecords, error: modifierLookupError } = modifierIds.length ? await supabaseCloudAdmin.from("modifiers").select("id,group_id,name,price,active").eq("restaurant_id", restaurantId).in("id", modifierIds).eq("active", true) : { data: [], error: null }
+    if (modifierLookupError) throw new Error(modifierLookupError.message)
+    const modifierMap = new Map((modifierRecords || []).map(row => [row.id, row]))
+    const modifierLinksByItem = new Map()
+    const { data: modifierLinks, error: modifierLinksError } = await supabaseCloudAdmin.from("menu_item_modifier_groups").select("menu_item_id,modifier_group_id").eq("restaurant_id", restaurantId).in("menu_item_id", itemIds)
+    if (modifierLinksError) throw new Error(modifierLinksError.message)
+    ;(modifierLinks || []).forEach(row => { if (!modifierLinksByItem.has(row.menu_item_id)) modifierLinksByItem.set(row.menu_item_id, new Set()); modifierLinksByItem.get(row.menu_item_id).add(row.modifier_group_id) })
+    const groupIds = [...new Set((modifierLinks || []).map(row => row.modifier_group_id))]
+    const { data: modifierGroups, error: modifierGroupsError } = groupIds.length ? await supabaseCloudAdmin.from("modifier_groups").select("id,name,selection_type,required,min_select,max_select,active").eq("restaurant_id", restaurantId).in("id", groupIds).eq("active", true) : { data: [], error: null }
+    if (modifierGroupsError) throw new Error(modifierGroupsError.message)
+    const groupMap = new Map((modifierGroups || []).map(row => [row.id, row]))
 
     const orderItems = items.map((item, index) => {
       const itemId = cleanText(item?.item_id, 80)
@@ -261,8 +273,23 @@ export async function POST(req) {
         throw new Error(`Invalid quantity at position ${index + 1}`)
       }
 
-      const modifiers = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
-      const modifierTotal = modifiers.reduce((sum, m) => sum + Number(m?.price || 0) * Number(m?.quantity || 1), 0)
+      const requestedModifiers = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
+      const modifiers = requestedModifiers.map(choice => {
+        const modifier = modifierMap.get(cleanText(choice?.id, 80))
+        if (!modifier || !modifierLinksByItem.get(itemId)?.has(modifier.group_id) || !groupMap.has(modifier.group_id)) throw new Error("Selected modifier is unavailable or not assigned to this menu item")
+        const modifierQty = Number(choice?.quantity ?? 1)
+        if (!Number.isInteger(modifierQty) || modifierQty < 1 || modifierQty > 20) throw new Error("Invalid modifier quantity")
+        return { id: modifier.id, group_id: modifier.group_id, name: modifier.name, price: Number(modifier.price || 0), quantity: modifierQty }
+      })
+      for (const groupId of (modifierLinksByItem.get(itemId) || [])) {
+        const group = groupMap.get(groupId)
+        if (!group) continue
+        const count = modifiers.filter(m => m.group_id === groupId).reduce((sum, m) => sum + m.quantity, 0)
+        const min = Math.max(Number(group.min_select || 0), group.required ? 1 : 0)
+        const max = group.max_select == null ? Infinity : Number(group.max_select)
+        if (count < min || count > max || (group.selection_type === "single" && count > 1)) throw new Error("Selection rules not satisfied for " + group.name)
+      }
+      const modifierTotal = modifiers.reduce((sum, m) => sum + m.price * m.quantity, 0)
       const variantName = variant?.name || null
 
       return {
