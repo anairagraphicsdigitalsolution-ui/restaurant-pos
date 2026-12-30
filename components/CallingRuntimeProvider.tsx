@@ -105,6 +105,15 @@ export default function CallingRuntimeProvider() {
     const start = async () => {
       if (cancelled || !user || !restaurantId || role === "super_admin") return
 
+      // Browser autoplay permissions must be unlocked on the user's first
+      // interaction, not after tenant settings finish loading.
+      unlockAlertsHandler = () => {
+        unlockCallingAudio()
+        if (configRef.current.browserNotifications && typeof Notification !== "undefined" && Notification.permission === "default") void requestBrowserNotificationPermission()
+      }
+      window.addEventListener("pointerdown", unlockAlertsHandler, { once: true, passive: true })
+      window.addEventListener("keydown", unlockAlertsHandler, { once: true })
+
       // Check only the two feature switches first. The old runtime loaded
       // three settings rows and a payment-account row even when both features
       // were disabled, adding five startup reads to every restaurant session.
@@ -188,15 +197,6 @@ export default function CallingRuntimeProvider() {
       } catch {}
       configRef.current = runtimeConfig
 
-      unlockAlertsHandler = () => {
-        unlockCallingAudio()
-        if (configRef.current.browserNotifications && typeof Notification !== "undefined" && Notification.permission === "default") void requestBrowserNotificationPermission()
-      }
-      // Register immediately after auth, before asynchronous tenant settings
-      // reads. Otherwise the first tap could happen before the unlock handler
-      // exists and all later background audio would remain blocked.
-      window.addEventListener("pointerdown", unlockAlertsHandler, { once: true, passive: true })
-      window.addEventListener("keydown", unlockAlertsHandler, { once: true })
       fallbackHandler = event => {
         if (!cancelled) consume((event as CustomEvent<Notice>).detail)
       }
