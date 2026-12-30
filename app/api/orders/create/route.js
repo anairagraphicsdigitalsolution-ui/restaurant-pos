@@ -69,7 +69,7 @@ export async function POST(req) {
 
     // Public QR retries are idempotent. The client request id is only a
     // retry key; pricing and restaurant/source validation remain server-side.
-    if (clientRequestId && type !== "website") {
+    if (clientRequestId && (type !== "website" || body?.reception_qr === true)) {
       const { data: existingOrder } = await supabaseCloudAdmin
         .from("orders")
         .select("id,restaurant_id,total_amount,paid_amount,payment_status,status,invoice_no,source_label")
@@ -139,7 +139,7 @@ export async function POST(req) {
         await supabaseCloudAdmin.from("qr_guest_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id)
         await supabaseCloudAdmin.from("orders").update({ qr_session_id: session.id, ...(clientRequestId ? { qr_client_request_id: clientRequestId } : {}) }).eq("id", orderId).eq("restaurant_id", orderResult.restaurant_id)
       }
-    } else if (orderId && clientRequestId && type !== "website") {
+    } else if (orderId && clientRequestId && (type !== "website" || body?.reception_qr === true)) {
       await supabaseCloudAdmin.from("orders").update({ qr_client_request_id: clientRequestId }).eq("id", orderId).eq("restaurant_id", orderResult.restaurant_id)
     }
 
