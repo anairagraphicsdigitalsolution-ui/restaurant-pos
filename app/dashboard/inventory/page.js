@@ -229,126 +229,144 @@ setLoading(false)
 }
 
   async function addItem() {
-   
     if (!restaurant) {
-  alert("Restaurant not loaded")
-  return
-}
-
-  if (!name || !qty) {
-
-    alert("Fill all fields")
-
-    return
-
-  }
-
-  if (editingId) {
-    const currentItem = items.find(item => item.id === editingId)
-    if (!currentItem) {
-      alert("Inventory item not found. Refresh and try again.")
+      alert("Restaurant not loaded")
       return
     }
 
-undefined
-
-    // Keep metadata edits separate from stock movement. Quantity changes must
-    // pass through the server-side adjustment RPC so the ledger is updated.
-    const { error: updateError } = await supabaseCloud
-      .from("inventory")
-      .update({
-        name,
-        unit,
-        category,
-        supplier,
-        min_stock:Number(minStock),
-        cost_price:Number(costPrice)||0,
-        expiry_date:expiryDate || null,
-        notes
-      })
-      .eq("id",editingId)
-      .eq("restaurant_id",restaurant.id)
-
-    if (updateError) {
-      alert(updateError.message || "Unable to update inventory item")
+    if (!name.trim() || qty === "") {
+      alert("Fill all fields")
       return
     }
 
-undefined
-
-    setEditingId(null)
-  }
-
-  else {
-undefined
-
-    // Create the catalogue item at zero stock first. Opening stock is then
-    // recorded through the trusted adjustment RPC like later stock changes.
-    const { data: createdItem, error: createError } = await supabaseCloud
-      .from("inventory")
-      .insert([{
-        name,
-        restaurant_id: restaurant.id,
-        quantity: 0,
-        unit,
-        category,
-        supplier,
-        min_stock: Number(minStock),
-        sku: Math.random().toString(36).substring(2, 8).toUpperCase(),
-        cost_price: Number(costPrice) || 0,
-        expiry_date: expiryDate || null,
-        notes,
-        created_at: new Date().toISOString()
-      }])
-      .select("id")
-      .single()
-
-    if (createError || !createdItem?.id) {
-      alert(createError?.message || "Unable to create inventory item")
-      return
-    }
-
-    if (initialQuantity > 0) {
-undefined
-        alert(`Item created with zero stock. Opening stock was not recorded: ${error.message}`)
-        await fetchItems()
-        return
+    let requestedQuantity
+    try {
+      requestedQuantity = parseNonNegativeQuantity(qty, "Quantity")
+      if (!Number.isInteger(requestedQuantity)) {
+        throw new Error("Quantity must be a whole number because stock ledger adjustments use integer quantities.")
       }
+    } catch (error) {
+      alert(error.message)
+      return
+    }
+
+    const minimumStock = Number(minStock)
+    if (!Number.isFinite(minimumStock) || minimumStock < 0) {
+      alert("Minimum stock must be a valid non-negative number")
+      return
+    }
+
+    setLoading(true)
+    try {
+      if (editingId) {
+        const currentItem = items.find(item => item.id === editingId)
+        if (!currentItem) {
+          throw new Error("Inventory item not found. Refresh and try again.")
+        }
+
+        const delta = calculateStockDelta(currentItem.quantity ?? 0, requestedQuantity)
+        if (!Number.isInteger(delta)) {
+          throw new Error("Stock quantity changes must be whole numbers.")
+        }
+
+        const { error: updateError } = await supabaseCloud
+          .from("inventory")
+          .update({
+            name: name.trim(),
+            unit,
+            category,
+            supplier,
+            min_stock: minimumStock,
+            cost_price: Number(costPrice) || 0,
+            expiry_date: expiryDate || null,
+            notes
+          })
+          .eq("id", editingId)
+          .eq("restaurant_id", restaurant.id)
+
+        if (updateError) throw updateError
+
+        if (delta !== 0) {
+          await adjustInventoryStock(supabaseCloud, {
+            inventoryId: editingId,
+            delta,
+            reason: "Inventory item edit"
+          })
+        }
+
+        setEditingId(null)
+      } else {
+        const { data: createdItem, error: createError } = await supabaseCloud
+          .from("inventory")
+          .insert([{
+            name: name.trim(),
+            restaurant_id: restaurant.id,
+            quantity: 0,
+            unit,
+            category,
+            supplier,
+            min_stock: minimumStock,
+            sku: Math.random().toString(36).substring(2, 8).toUpperCase(),
+            cost_price: Number(costPrice) || 0,
+            expiry_date: expiryDate || null,
+            notes,
+            created_at: new Date().toISOString()
+          }])
+          .select("id")
+          .single()
+
+        if (createError || !createdItem?.id) {
+          throw createError || new Error("Unable to create inventory item")
+        }
+
+        if (requestedQuantity > 0) {
+          try {
+            await adjustInventoryStock(supabaseCloud, {
+              inventoryId: createdItem.id,
+              delta: requestedQuantity,
+              reason: "Opening stock"
+            })
+          } catch (error) {
+            await fetchItems()
+            throw new Error(`Item created with zero stock. Opening stock was not recorded: ${error.message}`)
+          }
+        }
+      }
+
+      setName("")
+      setQty("")
+      setUnit("kg")
+      setCategory("Vegetables")
+      setSupplier("")
+      setMinStock(0)
+      setCostPrice("")
+      setExpiryDate("")
+      setNotes("")
+      await fetchItems()
+    } catch (error) {
+      console.error("Inventory save failed:", error)
+      alert(error.message || "Unable to save inventory item")
+    } finally {
+      setLoading(false)
     }
   }
 
-  setName("")
+  async function updateStock(id, change) {
+    if (!restaurant) return
 
-  setQty("")
-
-  setUnit("kg")
-
-  setCategory("Vegetables")
-
-  setSupplier("")
-
-  setMinStock(0)
-
-setCostPrice("")
-
-setExpiryDate("")
-setNotes("")
-
-fetchItems()
-
-}
-    
-
-  async function updateStock(id, change){
-
-  if (!restaurant) return
-
-undefined
-  } catch (error) {
-    console.error(error)
-    alert(error.message || "Stock update failed")
+    try {
+      await adjustInventoryStock(supabaseCloud, {
+        inventoryId: id,
+        delta: Number(change),
+        reason: Number(change) > 0 ? "Manual stock addition" : "Manual stock reduction"
+      })
+      await fetchItems()
+    } catch (error) {
+      console.error(error)
+      alert(error.message || "Stock update failed")
+    }
   }
-}
+
 function editItem(item){
 
 setEditingId(item.id)
