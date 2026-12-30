@@ -31,6 +31,18 @@ function normalizeItems(items) {
       variant_id: cleanText(item?.variant_id, 80),
       quantity,
       cooking_request: cleanText(item?.cooking_request, 500),
+      selected_modifiers: (() => {
+        const rows = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
+        if (rows.length > 40) throw new Error("Too many modifiers selected")
+        const ids = rows.map(row => cleanText(row?.id, 80))
+        if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Invalid or duplicate modifier selection")
+        return rows.map((row, modifierIndex) => {
+          const modifierId = cleanText(row?.id, 80)
+          const modifierQuantity = Number(row?.quantity ?? 1)
+          if (!modifierId || !Number.isInteger(modifierQuantity) || modifierQuantity < 1 || modifierQuantity > 20) throw new Error("Invalid modifier quantity at item " + (index + 1) + ", modifier " + (modifierIndex + 1))
+          return { id: modifierId, quantity: modifierQuantity }
+        })
+      })(),
       combo_selection: Array.isArray(item?.combo_selection) ? item.combo_selection.slice(0, 20).map(row => ({
         item_id: cleanText(row?.item_id, 80),
         variant_id: cleanText(row?.variant_id, 80),
