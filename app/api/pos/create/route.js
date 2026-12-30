@@ -288,7 +288,9 @@ export async function POST(req) {
       for (const groupId of (modifierLinksByItem.get(itemId) || [])) {
         const group = groupMap.get(groupId)
         if (!group) continue
-        const count = modifiers.filter(m => m.group_id === groupId).reduce((sum, m) => sum + m.quantity, 0)
+        // min_select/max_select constrain the number of distinct options selected;
+        // modifier quantity is a separate per-option quantity and must not inflate choice count.
+        const count = new Set(modifiers.filter(m => m.group_id === groupId).map(m => m.id)).size
         const min = Math.max(Number(group.min_select || 0), group.required ? 1 : 0)
         const max = group.max_select == null ? Infinity : Number(group.max_select)
         if (count < min || count > max || (group.selection_type === "single" && count > 1)) throw new Error("Selection rules not satisfied for " + group.name)
