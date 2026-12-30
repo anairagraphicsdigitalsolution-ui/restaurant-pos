@@ -53,8 +53,8 @@ export async function GET(req) {
     // Restaurant Admin's internal QR page is intentionally available only
     // when the independent QR Print Center plugin is enabled. The public
     // customer QR ordering runtime is controlled separately by qr-ordering-pro.
-    if (!isSuperAdmin && !printEnabled) {
-      return Response.json({ success: false, error: "QR Print Center is disabled for this restaurant" }, { status: 403 })
+    if (!isSuperAdmin && !printEnabled && !orderingEnabled) {
+      return Response.json({ success: false, error: "QR Menu is not enabled for this restaurant" }, { status: 403 })
     }
 
     const [{ data: restaurant, error: restaurantError }, { data: tables }, { data: rooms }] = await Promise.all([
