@@ -41,14 +41,14 @@ export async function GET(req) {
     // Restaurant Admin's internal QR page is intentionally gated by the
     // separate Print Center plugin. This does NOT disable the public QR
     // ordering runtime when Advanced QR Ordering is active.
-    const adminDashboardEnabled = isSuperAdmin ? (orderingEnabled || printEnabled) : printEnabled
+    const adminDashboardEnabled = isSuperAdmin ? (orderingEnabled || printEnabled) : (orderingEnabled || printEnabled)
 
     return NextResponse.json({
       success: true,
       enabled: adminDashboardEnabled,
       orderingEnabled,
       printEnabled,
-      reason: adminDashboardEnabled ? null : "qr-print-center"
+      reason: adminDashboardEnabled ? null : "qr-ordering-pro"
     })
   } catch (error) {
     return NextResponse.json({ success: false, error: error?.message || "Unable to check QR access" }, { status: 401 })
