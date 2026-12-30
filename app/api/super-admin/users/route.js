@@ -105,13 +105,16 @@ export async function POST(request) {
     const role = String(body?.role || "").trim().toLowerCase()
     const name = String(body?.name || "").trim()
     const email = String(body?.email || "").trim().toLowerCase()
+    const phoneInput = String(body?.phone || "").trim().replace(/[\\s()-]/g, "")
+    const phone = phoneInput ? (phoneInput.startsWith("+") ? phoneInput : "+91" + phoneInput) : ""
+    const username = String(body?.username || "").trim().toLowerCase()
     const password = String(body?.password || "")
 
-    if (!restaurantId || !name || !email || !password) {
+    if (!restaurantId || !name || (!email && !phone) || !password) {
       return NextResponse.json(
         {
           success: false,
-          error: "Restaurant, name, email and password are required"
+          error: "Restaurant, name, phone or email, and password are required"
         },
         { status: 400 }
       )
@@ -124,7 +127,7 @@ export async function POST(request) {
       )
     }
 
-    if (password.length < 8) {
+    if (phone && !/^\\+[1-9]\\d{7,14}$/.test(phone)) return NextResponse.json({ success:false, error:"Enter a valid phone number with country code" }, { status:400 })\n    if (username && !/^[a-z0-9._-]{3,32}$/.test(username)) return NextResponse.json({ success:false, error:"Username must be 3–32 characters (letters, numbers, dot, underscore or hyphen)" }, { status:400 })\n    if (password.length < 8) {
       return NextResponse.json(
         { success: false, error: "Password must be at least 8 characters" },
         { status: 400 }
@@ -153,11 +156,13 @@ export async function POST(request) {
 
     const { data: authData, error: createAuthError } =
       await db.auth.admin.createUser({
-        email,
+        ...(email ? { email, email_confirm: true } : {}),
+        ...(phone ? { phone, phone_confirm: true } : {}),
         password,
-        email_confirm: true,
         user_metadata: {
           name,
+          username: username || null,
+          phone: phone || null,
           role,
           restaurant_id: restaurantId
         }
@@ -186,6 +191,10 @@ export async function POST(request) {
         {
           id: createdUserId,
           role,
+          ...(email ? { email } : {}),
+          ...(phone ? { phone } : {}),
+          ...(username ? { username } : {}),
+          display_name: name,
           restaurant_id: restaurantId
         },
         {
@@ -238,7 +247,9 @@ export async function POST(request) {
       success: true,
       user: {
         id: createdUserId,
-        email,
+        email: email || null,
+        phone: phone || null,
+        username: username || null,
         role,
         restaurant_id: restaurantId
       }
