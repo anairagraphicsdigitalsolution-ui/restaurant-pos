@@ -338,14 +338,10 @@ export async function POST(req) {
     const modifierRows = []
     items.forEach((item, index) => {
       const mods = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
-      for (const modifier of mods) {
-        modifierRows.push({
-          order_item_id: insertedItems[index].id,
-          modifier_id: modifier.id || null,
-          modifier_name: cleanText(modifier.name, 200) || "Modifier",
-          price: Number(modifier.price || 0),
-          quantity: Number(modifier.quantity || 1)
-        })
+      for (const choice of mods) {
+        const modifier = modifierMap.get(cleanText(choice?.id, 80))
+        if (!modifier) continue
+        modifierRows.push({ order_item_id: insertedItems[index].id, modifier_id: modifier.id, modifier_name: modifier.name, price: Number(modifier.price || 0), quantity: Number(choice.quantity || 1) })
       }
     })
     if (modifierRows.length) {
