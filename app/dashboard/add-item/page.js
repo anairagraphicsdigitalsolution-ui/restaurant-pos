@@ -76,7 +76,8 @@ export default function AddItem() {
       console.error(error)
       setMessage("Unable to add the menu item. Please try again.")
     } else {
-      const validVariants = variants.map(v => ({...v,name:String(v.name||"").trim(),price:Number(v.price||0)})).filter(v=>v.name)
+      const validVariants = variants.map(v => ({name:String(v.name||"").trim(),price:Number(v.price)})).filter(v=>v.name && Number.isFinite(v.price) && v.price >= 0)
+      if (validVariants.length !== variants.filter(v=>String(v.name||"").trim()).length) { setMessage("Enter a valid direct price for every variant."); setLoading(false); return }
       if (validVariants.length) {
         const { error: variantError } = await supabaseCloud.from("menu_variants").insert(validVariants.map(v=>({restaurant_id:restaurantId,menu_item_id:createdItem.id,name:v.name,price_delta:v.price-Number(price),active:true})))
         if (variantError) { setMessage(`Item added, but variants failed: ${variantError.message}`); setLoading(false); return }
