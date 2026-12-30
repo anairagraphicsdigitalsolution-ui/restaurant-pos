@@ -15,6 +15,8 @@ function cleanText(value, max) {
 }
 
 export async function POST(req) {
+  let createdOrderId = null
+  let createdRestaurantId = null
   try {
     const user = await requireApiUser(req)
     const body = await req.json()
@@ -204,6 +206,8 @@ export async function POST(req) {
         { status: 400 }
       )
     }
+    createdOrderId = order.id
+    createdRestaurantId = restaurantId
 
     /*
      * ============================================================
@@ -383,13 +387,10 @@ export async function POST(req) {
     return Response.json({ success: true, order: authoritativeOrder || { ...order, subtotal: serverSubtotal, total_amount: serverTotal }, automation: { kotCreated: true, kotPrint } })
   } catch (error) {
     console.error("POS CREATE ERROR:", error)
-
-    return Response.json(
-      {
-        success: false,
-        error: error?.message || "POS order failed"
-      },
-      { status: 401 }
-    )
+    if (createdOrderId && createdRestaurantId) {
+      const { error: cleanupError } = await supabaseCloudAdmin.from("orders").delete().eq("id", createdOrderId).eq("restaurant_id", createdRestaurantId)
+      if (cleanupError) console.error("POS FAILED ORDER CLEANUP:", cleanupError)
+    }
+    return Response.json({ success: false, error: error?.message || "POS order failed" }, { status: 400 })
   }
 }
