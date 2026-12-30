@@ -216,8 +216,8 @@ export default function QRPrintCenter({ superAdmin = false }) {
   }
 
   function handlePrint() {
-    if (!printEnabled) {
-      alert("QR Print Center is disabled for this restaurant.")
+    if (!orderingEnabled && !printEnabled) {
+      alert("QR Ordering is not enabled for this restaurant.")
       return
     }
     const runPrint = async () => {
@@ -273,9 +273,9 @@ export default function QRPrintCenter({ superAdmin = false }) {
           <button type="button" onClick={() => loadQRData(restaurantId)} style={secondaryButton}>
             ↻ Refresh
           </button>
-          {printEnabled && (
+          {(orderingEnabled || printEnabled) && (
             <button type="button" onClick={handlePrint} style={primaryButton}>
-              🖨️ Print All / Save PDF
+              🖨️ {printEnabled ? "Print All / Save PDF" : "Print Reception QR"}
             </button>
           )}
         </div>
@@ -338,12 +338,12 @@ export default function QRPrintCenter({ superAdmin = false }) {
             <section style={section}>
               <div className="print-section-title" style={sectionTitle}>📱 RECEPTION / FREE QR</div>
               <div className="qr-grid" style={qrGrid}>
-                <QRCard key="reception-free" type="free" label="Reception / Walk-in" url={qrUrl("free", selectedRestaurant.id)} restaurant={selectedRestaurant} canPrint={printEnabled} config={{...printConfig, include_table_number:false}} />
+                <QRCard key="reception-free" type="free" label="Reception / Walk-in" url={qrUrl("free", selectedRestaurant.id)} restaurant={selectedRestaurant} canPrint={orderingEnabled || printEnabled} config={{...printConfig, include_table_number:false}} />
               </div>
             </section>
 
             {tables.length > 0 && (
-              <section style={section}>
+              <section style={section} className={!printEnabled ? "qr-paid-print-only" : ""}>
                 <div className="print-section-title" style={sectionTitle}>🍽️ TABLE QR CODES</div>
                 <div className="qr-grid" style={qrGrid}>
                   {tables.map((item, index) => (
@@ -361,7 +361,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
             )}
 
             {rooms.length > 0 && (
-              <section style={section} className="print-break-before">
+              <section style={section} className={`print-break-before ${!printEnabled ? "qr-paid-print-only" : ""}`}>
                 <div className="print-section-title" style={sectionTitle}>🏨 ROOM QR CODES</div>
                 <div className="qr-grid" style={qrGrid}>
                   {rooms.map((item, index) => (
@@ -680,6 +680,7 @@ export const qrPrintResponsiveStyles = `
   .qr-card-actions { display: none !important; }
   .print-break-before { break-before: page; page-break-before: always; }
   .print-section-title { margin-top: 2mm; }
-  .qr-card:nth-child(4n+1) { break-before: auto; }
+   .qr-card:nth-child(4n+1) { break-before: auto; }
+  .qr-paid-print-only { display: none !important; }
 }
 `
