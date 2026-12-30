@@ -41,11 +41,11 @@ export default function Login() {
 
     try {
       let loginIdentifier = email.trim()
-      const isPhone = /^\\+?[1-9]\\d{7,14}$/.test(loginIdentifier.replace(/[\\s()-]/g, ""))
+      const isPhone = /^\+?[1-9]\d{7,14}$/.test(loginIdentifier.replace(/[\s()-]/g, ""))
       let authIdentifier = loginIdentifier
       let authMode = isPhone ? "phone" : "email"
       if (isPhone) {
-        authIdentifier = loginIdentifier.replace(/[\\s()-]/g, "")
+        authIdentifier = loginIdentifier.replace(/[\s()-]/g, "")
         if (!authIdentifier.startsWith("+")) authIdentifier = "+91" + authIdentifier
       } else if (!loginIdentifier.includes("@")) {
         const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:loginIdentifier}) })

@@ -10,8 +10,8 @@ export async function POST(req) {
     if (!identifier) return NextResponse.json({ success:false, error:"Enter phone number, username or user ID" }, {status:400})
 
     const normalized = identifier.toLowerCase()
-    const phone = normalized.replace(/[\\s()-]/g, "")
-    if (/^\\+?[1-9]\\d{7,14}$/.test(phone)) {
+    const phone = normalized.replace(/[\s()-]/g, "")
+    if (/^\+?[1-9]\d{7,14}$/.test(phone)) {
       const e164 = phone.startsWith("+") ? phone : "+91" + phone
       const { data, error } = await supabaseCloudAdmin.from("profiles").select("phone").eq("phone", e164).maybeSingle()
       if (error) throw error
