@@ -17,6 +17,8 @@ Pie,
 Cell
 } from "recharts"
 import { supabaseCloud } from "@/lib/supabaseCloud"
+import { adjustInventoryStock } from "@/src/modules/inventory/application/adjustInventoryStock"
+import { calculateStockDelta, parseNonNegativeQuantity } from "@/src/modules/inventory/domain/stockRules"
 import { sendThermalPrint } from "@/lib/thermalPrintClient"
 import { printHtmlInFrame } from "@/lib/printUtils"
 
@@ -248,11 +250,7 @@ setLoading(false)
       return
     }
 
-    const nextQuantity = Number(qty)
-    if (!Number.isFinite(nextQuantity) || nextQuantity < 0) {
-      alert("Enter a valid non-negative quantity")
-      return
-    }
+undefined
 
     // Keep metadata edits separate from stock movement. Quantity changes must
     // pass through the server-side adjustment RPC so the ledger is updated.
@@ -276,45 +274,13 @@ setLoading(false)
       return
     }
 
-    const delta = nextQuantity - Number(currentItem.quantity || 0)
-    if (delta !== 0) {
-      const { data: sessionData } = await supabaseCloud.auth.getSession()
-      const token = sessionData?.session?.access_token
-      if (!token) {
-        alert("Login session expired. Item details saved; stock quantity was not changed.")
-        await fetchItems()
-        return
-      }
-
-      const response = await fetch("/api/inventory/adjust", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          inventory_id: editingId,
-          delta,
-          reason: "Inventory item edit"
-        })
-      })
-      const result = await response.json()
-      if (!response.ok || !result.success) {
-        alert(result.error || "Item details saved, but stock quantity was not changed.")
-        await fetchItems()
-        return
-      }
-    }
+undefined
 
     setEditingId(null)
   }
 
   else {
-    const initialQuantity = Number(qty)
-    if (!Number.isFinite(initialQuantity) || initialQuantity < 0) {
-      alert("Enter a valid non-negative quantity")
-      return
-    }
+undefined
 
     // Create the catalogue item at zero stock first. Opening stock is then
     // recorded through the trusted adjustment RPC like later stock changes.
@@ -343,28 +309,7 @@ setLoading(false)
     }
 
     if (initialQuantity > 0) {
-      try {
-        const { data: sessionData } = await supabaseCloud.auth.getSession()
-        const token = sessionData?.session?.access_token
-        if (!token) throw new Error("Login session expired")
-
-        const response = await fetch("/api/inventory/adjust", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            inventory_id: createdItem.id,
-            delta: initialQuantity,
-            reason: "Opening stock"
-          })
-        })
-        const result = await response.json()
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || "Opening stock could not be recorded")
-        }
-      } catch (error) {
+undefined
         alert(`Item created with zero stock. Opening stock was not recorded: ${error.message}`)
         await fetchItems()
         return
@@ -398,30 +343,7 @@ fetchItems()
 
   if (!restaurant) return
 
-  try {
-    const { data: sessionData } = await supabaseCloud.auth.getSession()
-    const token = sessionData?.session?.access_token
-    if (!token) throw new Error("Login session expired")
-
-    const response = await fetch("/api/inventory/adjust", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        inventory_id: id,
-        delta: Number(change),
-        reason: change > 0 ? "Manual stock addition" : "Manual stock reduction"
-      })
-    })
-
-    const result = await response.json()
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || "Stock update failed")
-    }
-
-    await fetchItems()
+undefined
   } catch (error) {
     console.error(error)
     alert(error.message || "Stock update failed")
