@@ -186,7 +186,9 @@ setRestaurantDescription(rest.description || "")
   }
 
   async function saveItemVariants(itemId: string){
-    const cleaned = itemVariants.map(v=>({id:v.id,name:String(v.name||"").trim(),price_delta:Number(v.price||0)-Number(price||0),active:v.active!==false})).filter(v=>v.name)
+    const namedVariants = itemVariants.filter(v=>String(v.name||"").trim())
+    if(namedVariants.some(v=>v.price === "" || !Number.isFinite(Number(v.price)) || Number(v.price) < 0)) throw new Error("Enter a valid final selling price for every variant")
+    const cleaned = namedVariants.map(v=>({id:v.id,name:String(v.name||"").trim(),price_delta:Number(v.price)-Number(price||0),active:v.active!==false}))
     const { data: existing } = await supabaseCloud.from("menu_variants").select("id").eq("menu_item_id",itemId).eq("restaurant_id",restaurantId)
     const keepIds = cleaned.filter(v=>v.id).map(v=>v.id)
     const removeIds = (existing||[]).map(v=>v.id).filter(id=>!keepIds.includes(id))
