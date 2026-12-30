@@ -261,8 +261,10 @@ export async function POST(request) {
 
     if (createdUserId) {
       try {
-        await adminClient().auth.admin.deleteUser(createdUserId)
-      } catch {}
+        await supabaseCloudAdmin.auth.admin.deleteUser(createdUserId)
+      } catch (cleanupError) {
+        console.error("AUTH USER CLEANUP ERROR:", cleanupError)
+      }
     }
 
     return NextResponse.json(
