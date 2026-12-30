@@ -383,6 +383,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
                       url={qrUrl("room", item.id)}
                       restaurant={selectedRestaurant}
                       canPrint={printEnabled}
+                      config={printConfig}
                     />
                   ))}
                 </div>
