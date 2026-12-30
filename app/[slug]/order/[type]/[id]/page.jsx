@@ -463,7 +463,7 @@ async function init() {
   // 🚀 PLACE ORDER
   async function placeOrder() {
 
-    if (!selected) return alert("Select table/room")
+    if (!selected) return alert(type === "free" ? "Reception QR context missing" : "Select table/room")
     if (!restaurant) return alert("Restaurant missing")
     if (!cart.length) return alert("Cart empty")
 
@@ -479,7 +479,7 @@ async function init() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slug,
-          source_type: type,
+          source_type: type === "free" ? "website" : type,
           source_id: selected.id,
           qr_session_token: sessionToken || null,
           client_request_id: clientRequestId,
@@ -512,7 +512,7 @@ async function init() {
         // Tracking is an enhancement, not a prerequisite for a successful
         // order. If a session already exists use it; otherwise create/bind one
         // after the order has been committed.
-        if (!sessionToken) {
+        if (!sessionToken && type !== "free") {
           try {
             sessionToken = await ensureQrSessionForOrder(newOrderId)
           } catch (sessionError) {

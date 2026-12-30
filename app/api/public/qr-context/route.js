@@ -30,7 +30,7 @@ export async function GET(req) {
     const type = clean(searchParams.get("type"), 20).toLowerCase()
     const id = clean(searchParams.get("id"), 80)
 
-    if (!slug || !id || !["table", "room"].includes(type)) {
+    if (!slug || !id || !["table", "room", "free"].includes(type)) {
       return Response.json({ success: false, error: "Invalid QR link" }, { status: 400, headers: { "Cache-Control": "no-store" } })
     }
 
@@ -49,17 +49,24 @@ export async function GET(req) {
     if (restaurantError) throw restaurantError
     if (!restaurant) throw new Error("Restaurant not found")
 
-    const sourceTable = type === "table" ? "tables" : "rooms"
-    const sourceNumberColumn = type === "table" ? "table_number" : "room_number"
-    let sourceQuery = supabaseCloudAdmin
-      .from(sourceTable)
-      .select("id," + sourceNumberColumn)
-      .eq("restaurant_id", restaurant.id)
-    sourceQuery = sourceFilter(sourceQuery, id, sourceNumberColumn)
-    const { data: sourceRows, error: sourceError } = await sourceQuery
-    if (sourceError) throw sourceError
-    const source = sourceRows?.[0]
-    if (!source?.id) throw new Error("QR source not found")
+    let source = null
+    if (type === "free") {
+      if (String(restaurant.id) !== String(id)) throw new Error("Invalid reception QR")
+      source = { id: restaurant.id, label: "Reception / Walk-in" }
+    } else {
+      const sourceTable = type === "table" ? "tables" : "rooms"
+      const sourceNumberColumn = type === "table" ? "table_number" : "room_number"
+      let sourceQuery = supabaseCloudAdmin
+        .from(sourceTable)
+        .select("id," + sourceNumberColumn)
+        .eq("restaurant_id", restaurant.id)
+      sourceQuery = sourceFilter(sourceQuery, id, sourceNumberColumn)
+      const { data: sourceRows, error: sourceError } = await sourceQuery
+      if (sourceError) throw sourceError
+      const row = sourceRows?.[0]
+      if (!row?.id) throw new Error("QR source not found")
+      source = { id: row.id, label: `${type === "table" ? "Table" : "Room"} ${row[sourceNumberColumn]}` }
+    }
 
     // Fetch all restaurant-scoped QR data in parallel. Previously plugin rows/settings
     // were awaited before the menu, variants, offers and banners even started.
@@ -181,7 +188,7 @@ export async function GET(req) {
     return Response.json({
       success: true,
       restaurant: publicRestaurant,
-      source: { id: source.id, type, label: `${type === "table" ? "Table" : "Room"} ${source[sourceNumberColumn]}` },
+      source: { id: source.id, type, label: source.label },
       menu,
       offers,
       banners: bannersResult.data || [],
