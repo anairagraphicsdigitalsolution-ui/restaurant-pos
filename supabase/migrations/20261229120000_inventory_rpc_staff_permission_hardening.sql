@@ -4,7 +4,7 @@
 
 CREATE OR REPLACE FUNCTION public.phase3_record_wastage(
   p_inventory_id uuid,
-  p_quantity integer,
+  p_quantity numeric,
   p_reason text DEFAULT 'Wastage'
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -48,7 +48,7 @@ BEGIN
   VALUES(v_item.restaurant_id,v_item.id,'wastage',-p_quantity,v_item.unit,'wastage',NULL,COALESCE(v_item.cost_price,0),left(coalesce(p_reason,'Wastage'),500),v_profile.id);
 
   INSERT INTO public.inventory_transactions(restaurant_id,inventory_id,transaction_type,quantity_delta,quantity_after,reason,actor_id)
-  VALUES(v_item.restaurant_id,v_item.id,'wastage',-p_quantity::integer,v_new::integer,left(coalesce(p_reason,'Wastage'),500),v_profile.id);
+  VALUES(v_item.restaurant_id,v_item.id,'wastage',-p_quantity,v_new,left(coalesce(p_reason,'Wastage'),500),v_profile.id);
 
   RETURN jsonb_build_object('inventory_id',v_item.id,'quantity',v_new,'cost',p_quantity*COALESCE(v_item.cost_price,0));
 END;
@@ -189,8 +189,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.phase3_record_wastage(uuid,integer,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.phase3_record_wastage(uuid,integer,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.phase3_record_wastage(uuid,numeric,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.phase3_record_wastage(uuid,numeric,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.phase3_receive_purchase(uuid,jsonb,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.phase3_receive_purchase(uuid,jsonb,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.phase3_sync_recipe_item_ingredients(uuid) FROM PUBLIC, anon;
