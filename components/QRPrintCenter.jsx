@@ -220,8 +220,8 @@ export default function QRPrintCenter({ superAdmin = false }) {
       alert("QR Print Center is disabled for this restaurant.")
       return
     }
-    if (!tables.length && !rooms.length) {
-      alert("No tables or rooms found for this restaurant.")
+    if (!selectedRestaurant?.slug) {
+      alert("Restaurant public slug is missing. Please update the restaurant profile first.")
       return
     }
     const runPrint = async () => {
@@ -245,7 +245,10 @@ export default function QRPrintCenter({ superAdmin = false }) {
     }, 120)
   }
 
-  const total = tables.length + rooms.length
+  const total = tables.length + rooms.length + (selectedRestaurant?.slug ? 1 : 0)
+  const receptionQrUrl = selectedRestaurant?.slug
+    ? `${PUBLIC_BASE}/${encodeURIComponent(selectedRestaurant.slug)}/order`
+    : ""
 
   return (
     <div className="qr-print-center" style={page}>
@@ -339,6 +342,16 @@ export default function QRPrintCenter({ superAdmin = false }) {
           <div ref={printRef} className="qr-print-sheet" style={printSheet}>
             <PrintHeader restaurant={selectedRestaurant} config={printConfig} />
 
+            {receptionQrUrl && (
+              <section style={section}>
+                <div className="print-section-title" style={sectionTitle}>🏨 RECEPTION QR CODE</div>
+                <div className="qr-grid" style={qrGrid}>
+                  <QRCard type="reception" label="Reception" url={receptionQrUrl}
+                    restaurant={selectedRestaurant} canPrint={printEnabled} config={printConfig} />
+                </div>
+              </section>
+            )}
+
             {tables.length > 0 && (
               <section style={section}>
                 <div className="print-section-title" style={sectionTitle}>🍽️ TABLE QR CODES</div>
@@ -351,6 +364,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
                       url={qrUrl("table", item.id)}
                       restaurant={selectedRestaurant}
                       canPrint={printEnabled}
+                      config={printConfig}
                     />
                   ))}
                 </div>
@@ -541,7 +555,7 @@ function QRCard({ type, label, url, restaurant, canPrint = false, config = {} })
   return (
     <article ref={cardRef} className="qr-card" style={qrCard}>
       <div style={qrCardTop}>
-        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : "ROOM ORDER"}</span>
+        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : type === "room" ? "ROOM ORDER" : "RESTAURANT MENU"}</span>
         <span style={qrBrand}>{restaurant?.name || "Restaurant"}</span>
       </div>
 
@@ -562,9 +576,9 @@ function QRCard({ type, label, url, restaurant, canPrint = false, config = {} })
         )}
       </div>
 
-      {config.include_instruction !== false && <><h3 style={scanTitle}>Scan to Order</h3>
+      {config.include_instruction !== false && <><h3 style={scanTitle}>{type === "reception" ? "Scan to View Menu" : "Scan to Order"}</h3>
       <p style={scanText}>
-        {config.instruction_text || "Browse the menu, choose your favourites and place your order directly from here."}
+        {config.instruction_text || (type === "reception" ? "Scan to explore our restaurant menu and place your order." : "Browse the menu, choose your favourites and place your order directly from here.")}
       </p></>}
 
       <div style={cardDivider} />
