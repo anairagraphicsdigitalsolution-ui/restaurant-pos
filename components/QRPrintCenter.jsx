@@ -220,10 +220,6 @@ export default function QRPrintCenter({ superAdmin = false }) {
       alert("QR Print Center is disabled for this restaurant.")
       return
     }
-    if (!tables.length && !rooms.length) {
-      alert("No tables or rooms found for this restaurant.")
-      return
-    }
     const runPrint = async () => {
       try {
         if (document.fonts?.ready) await document.fonts.ready
