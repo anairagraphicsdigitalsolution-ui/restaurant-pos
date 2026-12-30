@@ -378,7 +378,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
               </section>
             )}
 
-            {!tables.length && !rooms.length && (
+            {false && !tables.length && !rooms.length && (
               <div style={emptyPrint}>
                 <div style={{ fontSize: 42 }}>📱</div>
                 <h3>No QR codes yet</h3>
