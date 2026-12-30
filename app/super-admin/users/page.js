@@ -536,7 +536,8 @@ export default function SuperAdminUsersPage() {
               <p><b>Restaurant:</b> {created.restaurant}</p>
               <p><b>Role:</b> {created.role}</p>
               <p><b>Name:</b> {created.name}</p>
-              <p><b>Login ID:</b> {created.phone || created.email}</p>\n              {created.username && <p><b>Username:</b> {created.username}</p>}
+              <p><b>Login ID:</b> {created.phone || created.email}</p>
+              {created.username && <p><b>Username:</b> {created.username}</p>}
               <p><b>Password:</b> {created.password}</p>
               <p style={{ color: "var(--muted)", fontSize: 13 }}>
                 Save these credentials securely and give them only to the
