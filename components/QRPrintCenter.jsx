@@ -220,10 +220,6 @@ export default function QRPrintCenter({ superAdmin = false }) {
       alert("QR Print Center is disabled for this restaurant.")
       return
     }
-    if (!tables.length && !rooms.length) {
-      alert("No tables or rooms found for this restaurant.")
-      return
-    }
     const runPrint = async () => {
       try {
         if (document.fonts?.ready) await document.fonts.ready
@@ -245,7 +241,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
     }, 120)
   }
 
-  const total = tables.length + rooms.length
+  const total = tables.length + rooms.length + 1
 
   return (
     <div className="qr-print-center" style={page}>
@@ -254,8 +250,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
           <div style={eyebrow}>{printEnabled ? "ANAIRA QR PRINT CENTER" : "ANAIRA QR MENU"}</div>
           <h1 style={heading}>{printEnabled ? "Restaurant QR Codes" : "QR Menu & Ordering"}</h1>
           <p style={subtitle}>
-            Every active table and room gets its own QR automatically. Guests can scan to browse
-            and order. QR printing is available only when the separate QR Print Center plugin is enabled.
+            Table and room QR codes stay linked to their location. The free Reception QR opens the same menu without selecting a table or room.
           </p>
         </div>
 
@@ -332,12 +327,20 @@ export default function QRPrintCenter({ superAdmin = false }) {
             <div style={countGrid}>
               <div style={countBox}><strong>{tables.length}</strong><span>Tables</span></div>
               <div style={countBox}><strong>{rooms.length}</strong><span>Rooms</span></div>
+              <div style={countBox}><strong>1</strong><span>Reception</span></div>
               <div style={countBox}><strong>{total}</strong><span>Total QR</span></div>
             </div>
           </div>
 
           <div ref={printRef} className="qr-print-sheet" style={printSheet}>
             <PrintHeader restaurant={selectedRestaurant} config={printConfig} />
+
+            <section style={section}>
+              <div className="print-section-title" style={sectionTitle}>📱 RECEPTION / FREE QR</div>
+              <div className="qr-grid" style={qrGrid}>
+                <QRCard key="reception-free" type="free" label="Reception / Walk-in" url={qrUrl("free", selectedRestaurant.id)} restaurant={selectedRestaurant} canPrint={printEnabled} config={{...printConfig, include_table_number:false}} />
+              </div>
+            </section>
 
             {tables.length > 0 && (
               <section style={section}>
@@ -406,7 +409,7 @@ function PrintHeader({ restaurant,config={} }) {
           <div style={printEyebrow}>WELCOME TO</div>
           <h2 style={printRestaurantName}>{config.include_restaurant_name === false ? "" : restaurant.name}</h2>
           {config.include_instruction !== false && <p style={printTagline}>
-            {config.instruction_text || "Scan • Explore our menu • Order from your table or room"}
+            {config.instruction_text || "Scan • Explore our menu • Order directly"}
           </p>}
         </div>
       </div>
@@ -541,7 +544,7 @@ function QRCard({ type, label, url, restaurant, canPrint = false, config = {} })
   return (
     <article ref={cardRef} className="qr-card" style={qrCard}>
       <div style={qrCardTop}>
-        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : "ROOM ORDER"}</span>
+        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : type === "room" ? "ROOM ORDER" : "RECEPTION ORDER"}</span>
         <span style={qrBrand}>{restaurant?.name || "Restaurant"}</span>
       </div>
 
@@ -564,7 +567,7 @@ function QRCard({ type, label, url, restaurant, canPrint = false, config = {} })
 
       {config.include_instruction !== false && <><h3 style={scanTitle}>Scan to Order</h3>
       <p style={scanText}>
-        {config.instruction_text || "Browse the menu, choose your favourites and place your order directly from here."}
+        {config.instruction_text || "Scan the QR, browse the menu and place your order. No table or room selection is needed."}
       </p></>}
 
       <div style={cardDivider} />
