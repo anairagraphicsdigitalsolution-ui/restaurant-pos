@@ -77,10 +77,18 @@ function announcementFor(row: Notice, config: ReturnType<typeof normaliseConfig>
 
 export default function CallingRuntimeProvider() {
   const seen = useRef(new Set<string>())
+  const readyRef = useRef(false)
+  const pendingRef = useRef<Notice[]>([])
   const configRef = useRef(normaliseConfig(defaults))
 
   const consume = useCallback((row: Notice) => {
     if (!row?.id || seen.current.has(row.id)) return
+    // Realtime notifications can arrive while tenant/plugin settings are still
+    // loading. Queue them instead of dropping the first order announcement.
+    if (!readyRef.current) {
+      if (!pendingRef.current.some(item => item.id === row.id)) pendingRef.current.push(row)
+      return
+    }
     const config = configRef.current
     const announcement = announcementFor(row, config)
     if (!config.enabled || !announcement) return
@@ -101,6 +109,13 @@ export default function CallingRuntimeProvider() {
     let retryAttempt = 0
     let fallbackHandler: ((event: Event) => void) | null = null
     let unlockAlertsHandler: EventListener | null = null
+
+    // Subscribe before loading settings. The old order attached this listener
+    // only after several Supabase reads, so early realtime events were lost.
+    fallbackHandler = event => {
+      if (!cancelled) consume((event as CustomEvent<Notice>).detail)
+    }
+    window.addEventListener("anaira:notification", fallbackHandler)
 
     const start = async () => {
       if (cancelled || !user || !restaurantId || role === "super_admin") return
@@ -126,6 +141,8 @@ export default function CallingRuntimeProvider() {
       const paymentEnabled = pluginRows.some((row: any) => row.plugin_code === "payment-accounts" && row.enabled === true)
       if (!callingEnabled && !paymentEnabled) {
         configRef.current = normaliseConfig({ ...defaults, enabled: false })
+        readyRef.current = true
+        pendingRef.current = []
         return
       }
 
@@ -187,6 +204,9 @@ export default function CallingRuntimeProvider() {
         if (localVoice) runtimeConfig.voiceName = localVoice
       } catch {}
       configRef.current = runtimeConfig
+      readyRef.current = true
+      const queued = pendingRef.current.splice(0)
+      for (const row of queued) consume(row)
 
       unlockAlertsHandler = () => {
         unlockCallingAudio()
@@ -194,14 +214,12 @@ export default function CallingRuntimeProvider() {
       }
       window.addEventListener("pointerdown", unlockAlertsHandler, { once: true, passive: true })
       window.addEventListener("keydown", unlockAlertsHandler, { once: true })
-      fallbackHandler = event => {
-        if (!cancelled) consume((event as CustomEvent<Notice>).detail)
-      }
-      window.addEventListener("anaira:notification", fallbackHandler)
     }
     void start()
     return () => {
       cancelled = true
+      readyRef.current = false
+      pendingRef.current = []
       if (retry) clearTimeout(retry)
       if (fallbackHandler) window.removeEventListener("anaira:notification", fallbackHandler)
       if (unlockAlertsHandler) {
