@@ -378,11 +378,11 @@ export default function QRPrintCenter({ superAdmin = false }) {
               </section>
             )}
 
-            {false && !tables.length && !rooms.length && (
+            {!tables.length && !rooms.length && (
               <div style={emptyPrint}>
                 <div style={{ fontSize: 42 }}>📱</div>
-                <h3>No QR codes yet</h3>
-                <p>Add tables or rooms to this restaurant. The QR Print Center will generate the cards automatically.</p>
+                <h3>Reception QR is ready</h3>
+                <p>This QR opens the restaurant menu directly. Add tables or rooms later to generate location-specific QR codes.</p>
               </div>
             )}
           </div>
