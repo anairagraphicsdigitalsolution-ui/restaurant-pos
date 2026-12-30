@@ -190,8 +190,11 @@ export default function CallingRuntimeProvider() {
 
       unlockAlertsHandler = () => {
         unlockCallingAudio()
-        if (configRef.current.browserNotifications) void requestBrowserNotificationPermission()
+        if (configRef.current.browserNotifications && typeof Notification !== "undefined" && Notification.permission === "default") void requestBrowserNotificationPermission()
       }
+      // Register immediately after auth, before asynchronous tenant settings
+      // reads. Otherwise the first tap could happen before the unlock handler
+      // exists and all later background audio would remain blocked.
       window.addEventListener("pointerdown", unlockAlertsHandler, { once: true, passive: true })
       window.addEventListener("keydown", unlockAlertsHandler, { once: true })
       fallbackHandler = event => {
