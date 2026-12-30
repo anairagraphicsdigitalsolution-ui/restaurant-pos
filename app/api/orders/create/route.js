@@ -145,7 +145,7 @@ export async function POST(req) {
 
     // Customer identity belongs to the QR order itself, not to the optional
     // WhatsApp plugin. Persist it whenever the guest supplies it.
-    if (orderId && type === "website") {
+    if (orderId && body?.reception_qr === true && type === "website") {
       await supabaseCloudAdmin.from("orders").update({ source_label: "Reception / Walk-in QR" }).eq("id", orderId).eq("restaurant_id", orderResult?.restaurant_id)
     }
 

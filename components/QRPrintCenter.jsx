@@ -241,7 +241,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
     }, 120)
   }
 
-  const total = tables.length + rooms.length
+  const total = tables.length + rooms.length + 1
 
   return (
     <div className="qr-print-center" style={page}>
@@ -327,6 +327,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
             <div style={countGrid}>
               <div style={countBox}><strong>{tables.length}</strong><span>Tables</span></div>
               <div style={countBox}><strong>{rooms.length}</strong><span>Rooms</span></div>
+              <div style={countBox}><strong>1</strong><span>Reception</span></div>
               <div style={countBox}><strong>{total}</strong><span>Total QR</span></div>
             </div>
           </div>

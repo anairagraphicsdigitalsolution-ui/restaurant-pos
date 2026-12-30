@@ -481,6 +481,7 @@ async function init() {
           slug,
           source_type: type === "free" ? "website" : type,
           source_id: selected.id,
+          reception_qr: type === "free",
           qr_session_token: sessionToken || null,
           client_request_id: clientRequestId,
           overall_note: orderNote,
