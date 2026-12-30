@@ -13,13 +13,24 @@ export async function GET(req){
       .select("id,name,slug,logo,description,cuisine,gst_enabled,gst_rate")
       .eq("slug",slug).maybeSingle()
     if(error||!restaurant)return Response.json({success:false,error:"Restaurant not found"},{status:404})
-    const [{data:menu},{data:variants}]=await Promise.all([
+    const [{data:menu},{data:variants},{data:modifierLinks},{data:modifierGroups},{data:modifiers}]=await Promise.all([
       supabaseCloudAdmin.from("menu_items").select("id,name,price,category,image,description,active,item_type,combo_config").eq("restaurant_id",restaurant.id).eq("active",true).order("category").order("name"),
-      supabaseCloudAdmin.from("menu_variants").select("id,menu_item_id,name,price_delta,active").eq("restaurant_id",restaurant.id).eq("active",true).order("created_at")
+      supabaseCloudAdmin.from("menu_variants").select("id,menu_item_id,name,price_delta,active").eq("restaurant_id",restaurant.id).eq("active",true).order("created_at"),
+      supabaseCloudAdmin.from("menu_item_modifier_groups").select("menu_item_id,modifier_group_id").eq("restaurant_id",restaurant.id),
+      supabaseCloudAdmin.from("modifier_groups").select("id,name,selection_type,required,min_select,max_select,active").eq("restaurant_id",restaurant.id).eq("active",true),
+      supabaseCloudAdmin.from("modifiers").select("id,group_id,name,price,active").eq("restaurant_id",restaurant.id).eq("active",true).order("name")
     ])
     const variantMap={}
     ;(variants||[]).forEach(v=>{if(!variantMap[v.menu_item_id])variantMap[v.menu_item_id]=[];variantMap[v.menu_item_id].push(v)})
-    const menuWithVariants=(menu||[]).map(item=>({...item,variants:variantMap[item.id]||[]}))
+    const groupMap=new Map((modifierGroups||[]).map(group=>[group.id,{...group,modifiers:(modifiers||[]).filter(modifier=>modifier.group_id===group.id)}]))
+    const groupsByItem={}
+    ;(modifierLinks||[]).forEach(link=>{
+      const group=groupMap.get(link.modifier_group_id)
+      if(!group||!group.modifiers.length)return
+      if(!groupsByItem[link.menu_item_id])groupsByItem[link.menu_item_id]=[]
+      groupsByItem[link.menu_item_id].push(group)
+    })
+    const menuWithVariants=(menu||[]).map(item=>({...item,variants:variantMap[item.id]||[],modifier_groups:groupsByItem[item.id]||[]}))
     const [{data:plugin},{data:settings},{data:offers}] = await Promise.all([
       supabaseCloudAdmin.from("restaurant_plugins").select("enabled").eq("restaurant_id",restaurant.id).eq("plugin_code","offers").maybeSingle(),
       supabaseCloudAdmin.from("plugin_settings").select("config").eq("restaurant_id",restaurant.id).eq("plugin_code","offers").maybeSingle(),

@@ -15,6 +15,8 @@ function cleanText(value, max) {
 }
 
 export async function POST(req) {
+  let createdOrderId = null
+  let createdRestaurantId = null
   try {
     const user = await requireApiUser(req)
     const body = await req.json()
@@ -204,6 +206,8 @@ export async function POST(req) {
         { status: 400 }
       )
     }
+    createdOrderId = order.id
+    createdRestaurantId = restaurantId
 
     /*
      * ============================================================
@@ -238,6 +242,18 @@ export async function POST(req) {
 
     const menuMap = new Map((menuRows || []).map(row => [row.id, row]))
     const variantMap = new Map((variantRows || []).map(row => [row.id, row]))
+    const modifierIds = [...new Set(items.flatMap(item => (Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []).map(m => cleanText(m?.id, 80)).filter(Boolean)))]
+    const { data: modifierRecords, error: modifierLookupError } = modifierIds.length ? await supabaseCloudAdmin.from("modifiers").select("id,group_id,name,price,active").eq("restaurant_id", restaurantId).in("id", modifierIds).eq("active", true) : { data: [], error: null }
+    if (modifierLookupError) throw new Error(modifierLookupError.message)
+    const modifierMap = new Map((modifierRecords || []).map(row => [row.id, row]))
+    const modifierLinksByItem = new Map()
+    const { data: modifierLinks, error: modifierLinksError } = await supabaseCloudAdmin.from("menu_item_modifier_groups").select("menu_item_id,modifier_group_id").eq("restaurant_id", restaurantId).in("menu_item_id", itemIds)
+    if (modifierLinksError) throw new Error(modifierLinksError.message)
+    ;(modifierLinks || []).forEach(row => { if (!modifierLinksByItem.has(row.menu_item_id)) modifierLinksByItem.set(row.menu_item_id, new Set()); modifierLinksByItem.get(row.menu_item_id).add(row.modifier_group_id) })
+    const groupIds = [...new Set((modifierLinks || []).map(row => row.modifier_group_id))]
+    const { data: modifierGroups, error: modifierGroupsError } = groupIds.length ? await supabaseCloudAdmin.from("modifier_groups").select("id,name,selection_type,required,min_select,max_select,active").eq("restaurant_id", restaurantId).in("id", groupIds).eq("active", true) : { data: [], error: null }
+    if (modifierGroupsError) throw new Error(modifierGroupsError.message)
+    const groupMap = new Map((modifierGroups || []).map(row => [row.id, row]))
 
     const orderItems = items.map((item, index) => {
       const itemId = cleanText(item?.item_id, 80)
@@ -261,8 +277,27 @@ export async function POST(req) {
         throw new Error(`Invalid quantity at position ${index + 1}`)
       }
 
-      const modifiers = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
-      const modifierTotal = modifiers.reduce((sum, m) => sum + Number(m?.price || 0) * Number(m?.quantity || 1), 0)
+      const requestedModifiers = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
+      const requestedIds = requestedModifiers.map(choice => cleanText(choice?.id, 80))
+      if (requestedIds.some(id => !id) || new Set(requestedIds).size !== requestedIds.length) throw new Error("Duplicate or invalid modifier selection")
+      const modifiers = requestedModifiers.map(choice => {
+        const modifier = modifierMap.get(cleanText(choice?.id, 80))
+        if (!modifier || !modifierLinksByItem.get(itemId)?.has(modifier.group_id) || !groupMap.has(modifier.group_id)) throw new Error("Selected modifier is unavailable or not assigned to this menu item")
+        const modifierQty = Number(choice?.quantity ?? 1)
+        if (!Number.isInteger(modifierQty) || modifierQty < 1 || modifierQty > 20) throw new Error("Invalid modifier quantity")
+        return { id: modifier.id, group_id: modifier.group_id, name: modifier.name, price: Number(modifier.price || 0), quantity: modifierQty }
+      })
+      for (const groupId of (modifierLinksByItem.get(itemId) || [])) {
+        const group = groupMap.get(groupId)
+        if (!group) continue
+        // min_select/max_select constrain the number of distinct options selected;
+        // modifier quantity is a separate per-option quantity and must not inflate choice count.
+        const count = new Set(modifiers.filter(m => m.group_id === groupId).map(m => m.id)).size
+        const min = Math.max(Number(group.min_select || 0), group.required ? 1 : 0)
+        const max = group.max_select == null ? Infinity : Number(group.max_select)
+        if (count < min || count > max || (group.selection_type === "single" && count > 1)) throw new Error("Selection rules not satisfied for " + group.name)
+      }
+      const modifierTotal = modifiers.reduce((sum, m) => sum + m.price * m.quantity, 0)
       const variantName = variant?.name || null
 
       return {
@@ -273,7 +308,7 @@ export async function POST(req) {
         quantity,
         item_name: cleanText(variantName ? `${menuItem.name} — ${variantName}` : (item.item_name || item.name || menuItem.name), 200),
         unit_price: effectivePrice,
-        line_total: (effectivePrice + modifierTotal) * quantity,
+        line_total: effectivePrice * quantity,
         cooking_request: cleanText(item.cooking_request, 500)
       }
     })
@@ -311,14 +346,10 @@ export async function POST(req) {
     const modifierRows = []
     items.forEach((item, index) => {
       const mods = Array.isArray(item?.selected_modifiers) ? item.selected_modifiers : []
-      for (const modifier of mods) {
-        modifierRows.push({
-          order_item_id: insertedItems[index].id,
-          modifier_id: modifier.id || null,
-          modifier_name: cleanText(modifier.name, 200) || "Modifier",
-          price: Number(modifier.price || 0),
-          quantity: Number(modifier.quantity || 1)
-        })
+      for (const choice of mods) {
+        const modifier = modifierMap.get(cleanText(choice?.id, 80))
+        if (!modifier) continue
+        modifierRows.push({ order_item_id: insertedItems[index].id, modifier_id: modifier.id, modifier_name: modifier.name, price: Number(modifier.price || 0), quantity: Number(choice.quantity || 1) })
       }
     })
     if (modifierRows.length) {
@@ -332,7 +363,14 @@ export async function POST(req) {
     // Persist server-authoritative totals. The client does not need to send
     // trusted prices, and running-order cards should never show ₹0 because a
     // client omitted subtotal/total fields.
-    const serverSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
+    // Store base/variant amount in line_total; add modifier snapshots once.
+    // This matches stage3_finalize_order's modifier × item-quantity formula.
+    const baseSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total || 0), 0)
+    const modifierSubtotal = modifierRows.reduce((sum, row) => {
+      const itemIndex = insertedItems.findIndex(inserted => inserted.id === row.order_item_id)
+      return sum + Number(row.price || 0) * Number(row.quantity || 1) * Number(orderItems[itemIndex]?.quantity || 1)
+    }, 0)
+    const serverSubtotal = baseSubtotal + modifierSubtotal
     const discount = Math.max(0, Number(body?.discount_amount || 0))
     const tax = Math.max(0, Number(body?.tax_amount || 0))
     const deliveryCharge = Math.max(0, Number(body?.delivery_charge || 0))
@@ -360,13 +398,10 @@ export async function POST(req) {
     return Response.json({ success: true, order: authoritativeOrder || { ...order, subtotal: serverSubtotal, total_amount: serverTotal }, automation: { kotCreated: true, kotPrint } })
   } catch (error) {
     console.error("POS CREATE ERROR:", error)
-
-    return Response.json(
-      {
-        success: false,
-        error: error?.message || "POS order failed"
-      },
-      { status: 401 }
-    )
+    if (createdOrderId && createdRestaurantId) {
+      const { error: cleanupError } = await supabaseCloudAdmin.from("orders").delete().eq("id", createdOrderId).eq("restaurant_id", createdRestaurantId)
+      if (cleanupError) console.error("POS FAILED ORDER CLEANUP:", cleanupError)
+    }
+    return Response.json({ success: false, error: error?.message || "POS order failed" }, { status: 400 })
   }
 }

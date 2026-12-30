@@ -76,9 +76,10 @@ export default function AddItem() {
       console.error(error)
       setMessage("Unable to add the menu item. Please try again.")
     } else {
-      const validVariants = variants.map(v => ({...v,name:String(v.name||"").trim(),price_delta:Number(v.price_delta||0)})).filter(v=>v.name)
+      const validVariants = variants.map(v => ({name:String(v.name||"").trim(),price:Number(v.price)})).filter(v=>v.name && Number.isFinite(v.price) && v.price >= 0)
+      if (validVariants.length !== variants.filter(v=>String(v.name||"").trim()).length) { setMessage("Enter a valid direct price for every variant."); setLoading(false); return }
       if (validVariants.length) {
-        const { error: variantError } = await supabaseCloud.from("menu_variants").insert(validVariants.map(v=>({restaurant_id:restaurantId,menu_item_id:createdItem.id,name:v.name,price_delta:v.price_delta,active:true})))
+        const { error: variantError } = await supabaseCloud.from("menu_variants").insert(validVariants.map(v=>({restaurant_id:restaurantId,menu_item_id:createdItem.id,name:v.name,price_delta:v.price-Number(price),active:true})))
         if (variantError) { setMessage(`Item added, but variants failed: ${variantError.message}`); setLoading(false); return }
       }
       setMessage("Menu item added successfully.")
@@ -131,9 +132,9 @@ export default function AddItem() {
             </label>
 
             <div style={{margin:"8px 0 18px",padding:14,border:"1px solid var(--border)",borderRadius:14,background:"var(--surface-2)"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><b style={{fontSize:12}}>Variants (optional)</b><button type="button" className="secondary" style={{height:36}} onClick={()=>setVariants(v=>[...v,{name:"",price_delta:""}])}>＋ Add variant</button></div>
-              {variants.map((v,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"1fr 140px auto",gap:8,marginBottom:8}}><input style={inputStyle} value={v.name} placeholder="e.g. Medium" onChange={e=>setVariants(prev=>prev.map((x,j)=>j===i?{...x,name:e.target.value}:x))}/><input style={inputStyle} type="number" step="0.01" value={v.price_delta} placeholder="Price + / −" onChange={e=>setVariants(prev=>prev.map((x,j)=>j===i?{...x,price_delta:e.target.value}:x))}/><button type="button" className="secondary" style={{height:48}} onClick={()=>setVariants(prev=>prev.filter((_,j)=>j!==i))}>✕</button></div>)}
-              <small style={{color:"var(--muted)"}}>Variant price = base price + adjustment. Leave this empty for existing items without variants.</small>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><b style={{fontSize:12}}>Variants (optional)</b><button type="button" className="secondary" style={{height:36}} onClick={()=>setVariants(v=>[...v,{name:"",price:""}])}>＋ Add variant</button></div>
+              {variants.map((v,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"1fr 140px auto",gap:8,marginBottom:8}}><input style={inputStyle} value={v.name} placeholder="e.g. Medium" onChange={e=>setVariants(prev=>prev.map((x,j)=>j===i?{...x,name:e.target.value}:x))}/><input style={inputStyle} type="number" step="0.01" value={v.price} placeholder="Final price ₹" onChange={e=>setVariants(prev=>prev.map((x,j)=>j===i?{...x,price:e.target.value}:x))}/><button type="button" className="secondary" style={{height:48}} onClick={()=>setVariants(prev=>prev.filter((_,j)=>j!==i))}>✕</button></div>)}
+              <small style={{color:"var(--muted)"}}>Enter the complete selling price for each variant. Example: Small ₹150, Medium ₹200, Large ₹250.</small>
             </div>
 
             <div className="new-category-row">
