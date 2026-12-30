@@ -25,7 +25,7 @@ export default function AdminPage(){
   const [categoryMode,setCategoryMode] = useState<"select" | "new">("select")
   const [description,setDescription] = useState("")
   const [editingId,setEditingId] = useState<string | null>(null)
-  const [itemVariants,setItemVariants] = useState<Array<{id?:string,name:string,price_delta:string,active?:boolean}>>([])
+  const [itemVariants,setItemVariants] = useState<Array<{id?:string,name:string,price:string,active?:boolean}>>([])
 
 const [openingTime,setOpeningTime]=useState("")
 
@@ -186,7 +186,7 @@ setRestaurantDescription(rest.description || "")
   }
 
   async function saveItemVariants(itemId: string){
-    const cleaned = itemVariants.map(v=>({id:v.id,name:String(v.name||"").trim(),price_delta:Number(v.price_delta||0),active:v.active!==false})).filter(v=>v.name)
+    const cleaned = itemVariants.map(v=>({id:v.id,name:String(v.name||"").trim(),price_delta:Number(v.price||0)-Number(price||0),active:v.active!==false})).filter(v=>v.name)
     const { data: existing } = await supabaseCloud.from("menu_variants").select("id").eq("menu_item_id",itemId).eq("restaurant_id",restaurantId)
     const keepIds = cleaned.filter(v=>v.id).map(v=>v.id)
     const removeIds = (existing||[]).map(v=>v.id).filter(id=>!keepIds.includes(id))
@@ -232,7 +232,7 @@ setCategory(item.category)
 
 setDescription((item as any).description || "")
     const { data: variantData } = await supabaseCloud.from("menu_variants").select("id,name,price_delta,active").eq("menu_item_id",item.id).eq("restaurant_id",restaurantId).order("created_at")
-    setItemVariants((variantData || []).map(v=>({id:v.id,name:v.name,price_delta:String(v.price_delta ?? 0),active:v.active!==false})))
+    setItemVariants((variantData || []).map(v=>({id:v.id,name:v.name,price:String(Number(item.price||0)+Number(v.price_delta||0)),active:v.active!==false})))
 }
 
   async function deleteItem(id: string){
@@ -540,7 +540,7 @@ try {
             </div>
             <div className="admin-quick-grid">
               <button onClick={() => setAdminSection("spaces")} className="admin-quick-card"><strong>▦ Floor, Room & Table</strong><span>Create floors, assign rooms and organize tables.</span><em>OPEN →</em></button>
-              <button onClick={() => setAdminSection("menu")} className="admin-quick-card"><strong>☷ Menu Management</strong><span>Add items, categories, variants, prices and images.</span><em>OPEN →</em></button>
+              <button onClick={() => setAdminSection("menu")} className="admin-quick-card"><strong>☷ Menu Management</strong><span>Add items, categories, direct-price variants, and images.</span><em>OPEN →</em></button>
               <button onClick={() => setAdminSection("branding")} className="admin-quick-card"><strong>✦ Restaurant Branding</strong><span>Update restaurant details, logo and banners.</span><em>OPEN →</em></button>
             </div>
           </section>
@@ -594,7 +594,7 @@ try {
                 <Input value={itemName} set={setItemName} placeholder="Item Name"/><Input value={price} set={setPrice} placeholder="Price"/>
                 <div className="admin-field"><label>Food Category</label><select value={selectedCategoryValue} onChange={e=>handleCategoryChange(e.target.value)}><option value="">Select category</option>{foodCategories.map(cat=><option key={cat} value={cat}>{cat}</option>)}<option value="__new__">＋ Create new category</option></select>{categoryMode === "new" && <input value={newCategory} onChange={e=>setNewCategory(e.target.value)} placeholder="Enter new food category"/>}</div>
                 <textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Food Description" className="admin-textarea"/>
-                <div className="admin-variant-box"><div><b>Variants</b><button type="button" onClick={()=>setItemVariants(v=>[...v,{name:"",price_delta:"0",active:true}])}>＋ Add Variant</button></div>{itemVariants.map((v,index)=><div className="admin-variant-row" key={v.id||index}><input value={v.name} onChange={e=>setItemVariants(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Variant name"/><input type="number" step="0.01" value={v.price_delta} onChange={e=>setItemVariants(prev=>prev.map((x,i)=>i===index?{...x,price_delta:e.target.value}:x))} placeholder="+ / −"/><button type="button" onClick={()=>setItemVariants(prev=>prev.filter((_,i)=>i!==index))}>✕</button></div>)}</div>
+                <div className="admin-variant-box"><div><b>Variants · Direct selling price</b><button type="button" onClick={()=>setItemVariants(v=>[...v,{name:"",price:"",active:true}])}>＋ Add Variant</button></div>{itemVariants.map((v,index)=><div className="admin-variant-row" key={v.id||index}><input value={v.name} onChange={e=>setItemVariants(prev=>prev.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Variant name"/><input type="number" step="0.01" value={v.price} onChange={e=>setItemVariants(prev=>prev.map((x,i)=>i===index?{...x,price:e.target.value}:x))} placeholder="Final price ₹"/><button type="button" onClick={()=>setItemVariants(prev=>prev.filter((_,i)=>i!==index))}>✕</button></div>)}</div>
                 <input type="file" onChange={handleItemImage} style={fileInput}/><Button onClick={addItem}>{editingId ? "Update Item" : "Add Item"}</Button>
               </Card>
               <div className="admin-menu-list"><div className="admin-menu-list-head"><h3>Menu Items <span>{menu.length}</span></h3></div>{Object.entries(groupedMenu).map(([cat,items])=><div className="admin-menu-category" key={cat}><button className="admin-category-head" onClick={()=>setOpenCategory(openCategory===cat?null:cat)}><span>🍽 {cat}</span><b>{items.length} {openCategory===cat?"−":"+"}</b></button>{openCategory===cat && items.map(i=><div className="admin-menu-item" key={i.id}>{i.image ? <img src={i.image} alt=""/> : <div className="admin-menu-placeholder">🍽</div>}<div><strong>{i.name}</strong><span>₹{i.price}</span><small>{(i as any).description || "No description"}</small></div><div><button onClick={()=>editItem(i)}>Edit</button><button className="danger" onClick={()=>deleteItem(i.id)}>Delete</button></div></div>)}</div>)}</div>
