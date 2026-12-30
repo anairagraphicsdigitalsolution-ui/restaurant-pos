@@ -22,6 +22,10 @@ export async function GET(req) {
     if (profileError) return NextResponse.json({ success: false, error: "Unable to verify restaurant" }, { status: 500 })
 
     const isSuperAdmin = profile?.role === "super_admin"
+    const isAdmin = profile?.role === "admin"
+    if (!isSuperAdmin && !isAdmin) {
+      return NextResponse.json({ success: false, error: "QR Menu access is available to admins only" }, { status: 403 })
+    }
     if (!isSuperAdmin && profile?.restaurant_id !== restaurantId) {
       return NextResponse.json({ success: false, error: "Restaurant access denied" }, { status: 403 })
     }
