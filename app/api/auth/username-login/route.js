@@ -22,7 +22,8 @@ export async function POST(req) {
     const compact = normalized.replace(/[\s()-]/g, "")
     let query = supabaseCloudAdmin.from("profiles").select("id, email, phone").limit(2)
     if (PHONE_RE.test(compact)) {
-      query = query.eq("phone", compact.startsWith("+") ? compact : "+91" + compact)
+      const profilePhone = compact.startsWith("+") ? compact : "+91" + compact
+      query = query.eq("phone", profilePhone)
     } else if (UUID_RE.test(identifier)) {
       query = query.eq("id", identifier)
     } else {
@@ -34,15 +35,20 @@ export async function POST(req) {
     if (!data?.length || data.length !== 1) return NextResponse.json({ success: false, error: "Invalid login ID or password" }, { status: 401 })
 
     const account = data[0]
-    // Resolve the canonical Supabase Auth identity by profile ID. Profile phone values
-    // may be formatted differently from auth.users.phone (for example +91... vs 91...).
+    // Resolve the canonical Auth identity linked to this profile.
     const { data: authLookup, error: authLookupError } = await supabaseCloudAdmin.auth.admin.getUserById(account.id)
     if (authLookupError) throw authLookupError
     const authUser = authLookup?.user
+
+    // Supabase stores some phone values without '+', but password sign-in expects
+    // an E.164 phone identifier. Normalize the stored Auth phone before sign-in.
+    const authPhone = authUser?.phone
+      ? (authUser.phone.startsWith("+") ? authUser.phone : "+" + authUser.phone)
+      : null
     const credentials = authUser?.email
       ? { email: authUser.email, password }
-      : authUser?.phone
-        ? { phone: authUser.phone, password }
+      : authPhone
+        ? { phone: authPhone, password }
         : null
     if (!credentials) return NextResponse.json({ success: false, error: "Invalid login ID or password" }, { status: 401 })
 
