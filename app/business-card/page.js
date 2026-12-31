@@ -1338,7 +1338,7 @@ export default function BusinessCardStudio() {
       </nav>
       <style jsx>{`
 
-        *{box-sizing:border-box}
+        *{box-sizing:border-box}.bc-mobile-nav{display:none}
         .bc-app{height:100vh;min-height:620px;background:#0a0d12;color:#f5f7fa;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
         .bc-topbar{height:64px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 16px;background:#10141c;border-bottom:1px solid rgba(255,255,255,.075);position:relative;z-index:20}
         .bc-brand{display:flex;align-items:center;gap:10px;min-width:245px}.bc-brand-mark{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(145deg,#d6a24d,#8c5a1c);color:#120d06;font-weight:950;box-shadow:0 6px 18px rgba(0,0,0,.25)}.bc-brand strong{display:block;font-size:12px;letter-spacing:.02em}.bc-brand span{display:block;color:#778194;font-size:8px;margin-top:3px}
