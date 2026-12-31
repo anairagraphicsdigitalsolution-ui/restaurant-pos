@@ -1036,8 +1036,8 @@ export default function OrderPage() {
       const order = currentOrder?.id === orderId ? currentOrder : kitchenOrders.find(o => String(o.id) === String(orderId))
       const result = await printThermal("kot", order || { id: orderId })
       if (result?.requiresConnection) return
-      alert(result?.queued ? "KOT cloud print queue mein bhej diya gaya. Connected Anaira printer app ise print karega." : "KOT printed successfully.")
-    } catch (e) { console.error("KOT PRINT:", e); alert(e.message || "KOT print failed") }
+      alert(result?.queued ? "KOT has been sent to the printer." : "KOT printed successfully.")
+    } catch (e) { console.error("KOT PRINT:", e); alert("KOT could not be printed. Please check the printer connection and try again.") }
   }
 
   async function createOrder({ forBilling = false } = {}) {
@@ -1114,7 +1114,6 @@ export default function OrderPage() {
   async function saveOrder() {
     if (placing || kitchenUpdating) return
     try {
-      // Reuse an order opened from the live QR/Kitchen queue. Never create a second order for the same guest QR session.
       const saved = currentOrder?.id
         ? { order: currentOrder, token: await authToken() }
         : await createOrder({ forBilling: false })
@@ -1174,14 +1173,14 @@ export default function OrderPage() {
       // Clear the working cart immediately after the server confirms payment;
       // printing is only a side effect and must never keep the cart/order alive.
       setBillingOrders(prev => prev.filter(o => o.id !== currentOrder.id))
-      setCurrentOrder(null)
-      setFinalizedBill(null)
+      setCurrentOrder(completedOrder)
+      setFinalizedBill(completedBill)
       setCart([])
       setSelected(null)
       setActiveDelivery(null)
       setDeliveryPopupOpen(false)
-      setScreen("order")
-      setPosView("floor")
+      setScreen("bill")
+      setPosView("order")
       setDiscountValue("")
       setPaymentReference("")
       setCustomerName("")
@@ -1193,20 +1192,9 @@ export default function OrderPage() {
       setOrderNote("")
       setTimeout(() => refreshKitchenOrders({ silent: true }), 0)
 
-      // Printing is attempted after the POS is cleared. Whether the printer
-      // is connected, disconnected, or fails, the finalized order stays closed.
-      try {
-        const printResult = await printThermal("bill", completedOrder, completedBill)
-        if (printResult?.requiresConnection) {
-          alert(`Invoice ${completedBill.invoice_no || "generated"} finalized. Printer is not connected; the cart has been cleared.`)
-          return
-        }
-      } catch (printError) {
-        console.warn("AUTO BILL PRINT:", printError)
-        alert(`Invoice ${completedBill.invoice_no || "generated"} finalized. Bill print needs attention: ${printError.message || "Printer error"}. The cart has been cleared.`)
-        return
-      }
-      alert(`Invoice ${completedBill.invoice_no || "generated"} finalized and printed.`)
+      // Finalization is independent of printing. The cashier can print or
+      // save a PDF manually from the finalized bill screen.
+      alert(`Invoice ${completedBill.invoice_no || "generated"} finalized successfully.`)
     } catch (e) {
       console.error(e); alert(e.message || "Billing failed")
     } finally {
@@ -1220,8 +1208,35 @@ export default function OrderPage() {
     try {
       const result = await printThermal("bill", currentOrder, finalizedBill)
       if (result?.requiresConnection) return
-      alert("Bill printed successfully.")
-    } catch (e) { console.error(e); alert(e.message || "Bill print failed") }
+      alert(result?.queued ? "Bill has been sent to the printer." : "Bill printed successfully.")
+    } catch (e) { console.error("BILL PRINT:", e); alert("Bill could not be printed. Please check the printer connection and try again.") }
+  }
+
+  function saveDocumentAsPdf(kind) {
+    const order = currentOrder
+    if (!order?.id) return alert("Save the order first.")
+    const items = Array.isArray(order.items) && order.items.length ? order.items : cart
+    const isKot = kind === "kot"
+    const title = isKot ? "Kitchen Order Ticket" : "Tax Invoice"
+    const invoiceNo = finalizedBill?.invoice_no || order.invoice_no || ""
+    const rows = items.map(item => {
+      const qty = Number(item.qty ?? item.quantity ?? 1)
+      const name = item.name || item.item_name || "Item"
+      const note = item.cooking_request || item.note || ""
+      return `<tr><td>${escapePrintHtml(name)}${note ? `<small>${escapePrintHtml(note)}</small>` : ""}</td><td>${qty}</td>${isKot ? "" : `<td>${money(Number(item.price ?? item.unit_price ?? 0) * qty)}</td>`}</tr>`
+    }).join("")
+    const totalAmount = Number(finalizedBill?.total_amount ?? order.total_amount ?? total)
+    const totals = isKot ? "" : `<section class="totals"><p><span>Subtotal</span><b>${money(subtotal)}</b></p><p><span>Discount</span><b>-${money(discount)}</b></p><p><span>GST</span><b>${money(gst)}</b></p><p class="grand"><span>Total</span><b>${money(totalAmount)}</b></p><p><span>Payment</span><b>${escapePrintHtml(finalizedBill?.payment_method || paymentMethod)}</b></p></section>`
+    const popup = window.open("", "_blank", "width=820,height=900")
+    if (!popup) return alert("Please allow pop-ups to create the PDF.")
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title} ${escapePrintHtml(invoiceNo || String(order.id).slice(0,8))}</title><style>
+      *{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#171717;margin:0;padding:32px}main{max-width:760px;margin:auto}header{border-bottom:2px solid #222;padding-bottom:14px;margin-bottom:18px}h1{font-size:22px;margin:0 0 6px}p{margin:5px 0}.meta{color:#555;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #ddd}th{background:#f3f4f6;font-size:12px;text-transform:uppercase}td:nth-child(2),th:nth-child(2){text-align:center;width:70px}td:last-child,th:last-child{text-align:right}small{display:block;color:#666;margin-top:4px}.totals{margin:22px 0 0 auto;max-width:320px}.totals p{display:flex;justify-content:space-between;padding:5px 0}.grand{border-top:2px solid #222;padding-top:10px!important;font-size:18px}.footer{margin-top:35px;border-top:1px solid #ddd;padding-top:10px;color:#666;font-size:11px}@media print{body{padding:0}button{display:none}}
+    </style></head><body><main><header><h1>${escapePrintHtml(restaurantName || "ANAIRA")}</h1><p><b>${title}</b></p><p class="meta">Order: ${escapePrintHtml(String(order.id).slice(0,8).toUpperCase())} ${invoiceNo ? " • Invoice: "+escapePrintHtml(invoiceNo) : ""} • ${escapePrintHtml(sourceLabel)}</p></header><table><thead><tr><th>Item</th><th>Qty</th>${isKot ? "" : "<th>Amount</th>"}</tr></thead><tbody>${rows}</tbody></table>${totals}<div class="footer">Generated by Anaira POS</div></main><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`)
+    popup.document.close()
+  }
+
+  function escapePrintHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]))
   }
 
   const sourceLabel = type === "table" ? (selected ? `Table ${selected.table_number}` : "Select Table") : type === "room" ? (selected ? `Room ${selected.room_number}` : "Select Room") : type === "delivery" ? "Delivery" : "Takeaway"
@@ -1431,13 +1446,14 @@ export default function OrderPage() {
             </div>
             <div className="payable-row"><span>PAYABLE</span><strong>{money(finalizedBill?.total_amount ?? total)}</strong></div>
             {finalizedBill && <div className="paid-banner">✓ Paid • {finalizedBill.invoice_no || "Invoice generated"}</div>}
-            <button className="print-bill-btn" onClick={printBill} disabled={!finalizedBill}>PRINT BILL</button>
+            <div className="bill-print-actions"><button className="print-bill-btn" onClick={printBill} disabled={!finalizedBill}>THERMAL PRINT</button><button className="print-bill-btn" onClick={() => saveDocumentAsPdf("bill")} disabled={!finalizedBill}>SAVE BILL PDF</button></div>
           </div>}
 
           <div className="pos-buttons">
             {screen === "order" ? <>
               <button className="save" onClick={saveOrder} disabled={placing || !cart.length}>{placing ? "Saving…" : "SAVE / KOT"}</button>
-              <button className="kot-action" onClick={() => printKot()} disabled={!currentOrder?.id}>PRINT KOT</button>
+              <button className="kot-action" onClick={() => printKot()} disabled={!currentOrder?.id}>THERMAL KOT</button>
+              <button className="kot-action" onClick={() => saveDocumentAsPdf("kot")} disabled={!currentOrder?.id}>SAVE KOT PDF</button>
               <button className="finalize" onClick={async () => { try { if (!currentOrder) await createOrder({ forBilling: false }); setScreen("bill") } catch (e) { alert(e.message) } }} disabled={placing || !cart.length}>FINALIZE BILL</button>
             </> : <>
               <button className="save" onClick={() => setScreen("order")}>← EDIT ORDER</button>
