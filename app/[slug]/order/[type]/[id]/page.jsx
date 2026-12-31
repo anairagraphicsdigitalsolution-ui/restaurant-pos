@@ -297,7 +297,7 @@ useEffect(() => {
 // menu items or editing the cart.
 
 async function init() {
-    const cacheKey = `anaira:qr-menu-context:v2:${slug}:${type}:${id}`
+    const cacheKey = `anaira:qr-menu-context:v3:${slug}:${type}:${id}`
     let hasCachedContext = false
 
     const applyContext = (payload) => {
@@ -324,12 +324,12 @@ async function init() {
       setLoading(false)
     }
 
-    // Re-open from a same-tab QR visit instantly with a short-lived public-menu
-    // snapshot, then refresh in the background. Never persist session tokens,
-    // payment credentials, or the full restaurant database row.
+    // Re-open QR menus instantly across tabs and browser restarts from a bounded
+    // public-menu snapshot, then refresh in the background. Never persist
+    // session tokens, payment credentials, or the full restaurant database row.
     try {
-      const cached = JSON.parse(window.sessionStorage.getItem(cacheKey) || "null")
-      const freshEnough = cached && Date.now() - Number(cached.savedAt || 0) < 5 * 60 * 1000
+      const cached = JSON.parse(window.localStorage.getItem(cacheKey) || "null")
+      const freshEnough = cached && Date.now() - Number(cached.savedAt || 0) < 30 * 60 * 1000
       if (freshEnough && cached.payload?.success) {
         applyContext(cached.payload)
         hasCachedContext = true
@@ -381,7 +381,7 @@ async function init() {
           },
           payment_config: { auto_enabled: false, manual_enabled: false, merchant_name: String(r.name || "Restaurant") },
         }
-        window.sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), payload: safePayload }))
+        window.localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), payload: safePayload }))
       } catch {}
     } catch (error) {
       console.error("QR INIT ERROR:", error)
