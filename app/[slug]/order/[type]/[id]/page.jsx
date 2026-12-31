@@ -102,6 +102,7 @@ const [ratingError, setRatingError] = useState("")
 const [qrSessionToken, setQrSessionToken] = useState("")
 const [trackedOrderId, setTrackedOrderId] = useState("")
 const [trackedOrder, setTrackedOrder] = useState(null)
+const lastAnnouncedStatusRef = useRef("")
 const [orderHistory, setOrderHistory] = useState([])
 const [paymentConfig, setPaymentConfig] = useState({auto_enabled:false,manual_enabled:false,upi_id:"",manual_qr_image_url:"",merchant_name:""})
 const [advancedQrEnabled, setAdvancedQrEnabled] = useState(false)
@@ -263,6 +264,30 @@ useEffect(() => {
       if (r.ok && d.success) {
         const order=d.order||null
         if (terminal(order?.payment_status) || terminal(order?.status)) { clearTrackedOrder(); return }
+        const nextStatus = String(order?.status || "").toLowerCase()
+        const previousStatus = lastAnnouncedStatusRef.current
+        if (!previousStatus) {
+          lastAnnouncedStatusRef.current = nextStatus
+        } else if (previousStatus !== nextStatus && ["preparing", "done", "ready"].includes(nextStatus)) {
+          lastAnnouncedStatusRef.current = nextStatus
+          const message = nextStatus === "preparing"
+            ? "Your order is being prepared."
+            : "Your order is ready. Please collect your order."
+          setStatusMessage(message)
+          try {
+            const announcementKey = `anaira:qr-announced:${trackedOrderId}:${nextStatus}`
+            if (!window.localStorage.getItem(announcementKey)) {
+              window.localStorage.setItem(announcementKey, "1")
+              if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+                window.speechSynthesis.cancel()
+                const utterance = new SpeechSynthesisUtterance(message)
+                utterance.lang = "en-IN"
+                utterance.rate = 0.95
+                window.speechSynthesis.speak(utterance)
+              }
+            }
+          } catch {}
+        }
         setTrackedOrder(order)
         if (order?.customer_phone && !customerPhone) setCustomerPhone(String(order.customer_phone))
         if (order?.customer_name && !customerName) setCustomerName(String(order.customer_name))
