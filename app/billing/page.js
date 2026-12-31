@@ -383,21 +383,22 @@ export default function BillingPage() {
     const orderIds = orderRows.map(o => o.id)
 
     if (!isElectron) {
-      const paymentResult = orderIds.length
-        ? await supabaseCloud
-            .from("order_payments")
-            .select("id,order_id,payment_method,amount,status,reference,paid_at,created_at")
-            .in("order_id", orderIds)
-        : { data: [], error: null }
+      // Payments and refunds are independent ledger reads; run them in
+      // parallel instead of adding two sequential network round trips.
+      const [paymentResult, refundResult] = orderIds.length
+        ? await Promise.all([
+            supabaseCloud
+              .from("order_payments")
+              .select("id,order_id,payment_method,amount,status,reference,paid_at,created_at")
+              .in("order_id", orderIds),
+            supabaseCloud
+              .from("order_refunds")
+              .select("id,order_id,amount,status,created_at")
+              .in("order_id", orderIds)
+          ])
+        : [{ data: [], error: null }, { data: [], error: null }]
       paymentRows = paymentResult.data || []
       paymentError = paymentResult.error
-
-      const refundResult = orderIds.length
-        ? await supabaseCloud
-            .from("order_refunds")
-            .select("id,order_id,amount,status,created_at")
-            .in("order_id", orderIds)
-        : { data: [], error: null }
       refundRows = refundResult.data || []
       refundError = refundResult.error
     }
