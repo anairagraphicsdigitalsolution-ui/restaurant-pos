@@ -7,6 +7,7 @@ export default function SuperAdminUsersPage() {
   const [restaurants, setRestaurants] = useState([])
   const [users, setUsers] = useState([])
   const [usersLoading, setUsersLoading] = useState(false)
+  const [usersError, setUsersError] = useState("")
   const [userSearch, setUserSearch] = useState("")
   const [passwordTarget, setPasswordTarget] = useState(null)
   const [newUserPassword, setNewUserPassword] = useState("")
@@ -95,6 +96,7 @@ export default function SuperAdminUsersPage() {
 
   async function loadUsers(accessToken) {
     try {
+      setUsersError("")
       setUsersLoading(true)
       let token = accessToken
       if (!token) { const { data: { session } } = await supabaseCloud.auth.getSession(); token = session?.access_token }
@@ -103,7 +105,7 @@ export default function SuperAdminUsersPage() {
       const result = await response.json()
       if (!response.ok || !result.success) throw new Error(result.error || "Unable to load users")
       setUsers(result.users || [])
-    } catch (error) { console.error("LOAD SUPER ADMIN USERS ERROR:", error); alert(error.message || "Unable to load users") }
+    } catch (error) { console.error("LOAD SUPER ADMIN USERS ERROR:", error); setUsersError(error.message || "Unable to load users"); setUsers([]) }
     finally { setUsersLoading(false) }
   }
 
@@ -447,6 +449,7 @@ export default function SuperAdminUsersPage() {
 
   return (
     <main style={styles.page} className="super-admin-users-page">
+      <style jsx global>{`@media (max-width: 640px) { .super-admin-users-page { padding: 16px !important; } .super-admin-users-page section { padding: 20px !important; border-radius: 20px !important; } .super-admin-users-page h1 { font-size: 29px !important; line-height: 1.15 !important; } .super-admin-users-page h2 { font-size: 23px !important; line-height: 1.2 !important; } .super-admin-users-page table { min-width: 610px !important; } .super-admin-users-page input, .super-admin-users-page select { max-width: 100%; } }`}</style>
       <div style={styles.wrap}>
         <section style={styles.header}>
           <div style={styles.eyebrow}>PREMIUM CONTROL CENTER</div>
@@ -470,7 +473,9 @@ export default function SuperAdminUsersPage() {
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.restaurants?.name || "—"}</td><td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.role}</td>
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)", whiteSpace:"nowrap" }}><button type="button" disabled={userActionLoading} onClick={()=>{setPasswordTarget(u);setNewUserPassword("")}} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(var(--primary-rgb),.35)", background:"transparent", color:"var(--primary)", cursor:"pointer", marginRight:6 }}>Change password</button><button type="button" disabled={userActionLoading} onClick={()=>deleteUserAccount(u)} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(239,68,68,.35)", background:"rgba(239,68,68,.08)", color:"var(--danger)", cursor:"pointer" }}>Delete</button></td>
             </tr>)}
-            {!usersLoading && users.length===0 && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--muted)" }}>No Admin or Staff accounts found.</td></tr>}
+            {usersLoading && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--muted)" }}>Loading user accounts…</td></tr>}
+            {!usersLoading && usersError && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--danger)" }}>Unable to load users: {usersError} <button type="button" onClick={()=>loadUsers()} style={{ marginLeft:8, padding:"7px 12px", borderRadius:8, border:"1px solid currentColor", background:"transparent", color:"inherit" }}>Retry</button></td></tr>}
+            {!usersLoading && !usersError && users.length===0 && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--muted)" }}>No Admin or Staff accounts found.</td></tr>}
           </tbody></table></div>
           {passwordTarget && <div style={{ marginTop:18, padding:18, borderRadius:14, border:"1px solid rgba(var(--primary-rgb),.3)", background:"var(--background)" }}>
             <b>Change password — {passwordTarget.display_name || passwordTarget.email || passwordTarget.phone}</b>
