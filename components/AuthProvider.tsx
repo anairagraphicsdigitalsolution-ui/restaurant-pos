@@ -236,7 +236,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     // staff sessions, missing profiles, tenant restrictions, or auth startup
     // failures from interfering with a guest scanning a restaurant QR code.
     // Internal routes still run the complete auth/profile/tenant gate below.
-    if (!isInternalPath(pathname)) {
+    // The login route is auth-managed too: it must observe SIGNED_IN,
+    // load the user's role/profile, and redirect to the correct workspace.
+    // Public guest/customer routes remain completely isolated from staff auth.
+    if (!isInternalPath(pathname) && pathname !== "/login") {
       setUser(null)
       setRole("")
       setRestaurantId(null)
