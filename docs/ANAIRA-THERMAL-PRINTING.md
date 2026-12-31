@@ -10,10 +10,11 @@ The browser cannot silently pair a classic Bluetooth SPP printer. The first conn
 
 ## Order page printing
 
-- SAVE / KOT saves the order and prints KOT.
-- PRINT KOT prints the selected order.
-- FINALIZE & PAY finalizes the bill and immediately sends the bill to the thermal printer.
-- PRINT BILL can reprint the completed bill.
+- SAVE / KOT saves the order only; it does not print automatically.
+- THERMAL KOT is an explicit, optional thermal-print action.
+- SAVE KOT PDF opens the browser print dialog, where the operator can save a PDF or print on paper.
+- FINALIZE & PAY finalizes the bill only; it does not print automatically.
+- After finalization, THERMAL PRINT and SAVE BILL PDF are available as separate, optional actions.
 - The order page shows active offers, manual discounts, GST, delivery charge and final total.
 - Product images remain in the order UI but thermal receipts use ESC/POS text so they remain fast and reliable.
 
