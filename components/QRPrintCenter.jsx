@@ -245,13 +245,12 @@ export default function QRPrintCenter({ superAdmin = false }) {
     }, 120)
   }
 
-  const total = tables.length + rooms.length + (selectedRestaurant?.slug ? 2 : 0)
+  // Reception QR must use the supported public guest-order route.
+  // The bare /{slug}/order path has no page handler and renders an empty/404 page.
   const receptionQrUrl = selectedRestaurant?.slug
-    ? `${PUBLIC_BASE}/${encodeURIComponent(selectedRestaurant.slug)}/order`
-    : ""
-  const freeReceptionQrUrl = selectedRestaurant?.slug
     ? qrUrl("free", selectedRestaurant.id)
     : ""
+  const total = tables.length + rooms.length + (receptionQrUrl ? 1 : 0)
 
   return (
     <div className="qr-print-center" style={page}>
@@ -350,19 +349,8 @@ export default function QRPrintCenter({ superAdmin = false }) {
               <section style={section}>
                 <div className="print-section-title" style={sectionTitle}>🏨 RECEPTION QR CODE</div>
                 <div className="qr-grid" style={qrGrid}>
-                  <QRCard type="reception" label="Reception" url={receptionQrUrl}
+                  <QRCard type="free" label="Reception / Walk-in" url={receptionQrUrl}
                     restaurant={selectedRestaurant} canPrint={printEnabled} config={printConfig} />
-                </div>
-              </section>
-            )}
-
-            {freeReceptionQrUrl && (
-              <section style={section}>
-                <div className="print-section-title" style={sectionTitle}>📱 RECEPTION / FREE ORDER QR</div>
-                <div className="qr-grid" style={qrGrid}>
-                  <QRCard type="free" label="Reception / Walk-in" url={freeReceptionQrUrl}
-                    restaurant={selectedRestaurant} canPrint={printEnabled}
-                    config={{ ...printConfig, include_table_number: false }} />
                 </div>
               </section>
             )}
