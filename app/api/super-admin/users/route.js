@@ -62,7 +62,7 @@ export async function GET(request) {
     if (searchParams.get("type") === "users") {
       const { data: users, error: usersError } = await db
         .from("profiles")
-        .select("id, email, phone, username, display_name, role, restaurant_id, restaurants(name)")
+        .select("id, email, phone, username, display_name, role, restaurant_id, restaurants!profiles_restaurant_id_fkey(name)")
         .in("role", ["admin", "staff"])
         .order("display_name", { ascending: true })
       if (usersError) {
