@@ -335,30 +335,40 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       }
 
       if (!profile) {
-        // Never sign out a locally cached identity simply because the network
-        // is unavailable. Only redirect when this is a genuine online auth failure.
-        if (!isOfflineRuntime()) {
-          await supabase.auth.signOut()
+        // Public customer routes (including /{slug}/order/{type}/{id}) must
+        // never require a staff/admin profile. A Supabase session belonging
+        // to a customer or unrelated user must not force the guest into /login.
+        // Keep internal workspace protection unchanged.
+        if (isInternalPath(pathname)) {
+          // Never sign out a locally cached identity simply because the network
+          // is unavailable. Only redirect when this is a genuine online auth failure.
+          if (!isOfflineRuntime()) {
+            await supabase.auth.signOut()
+          }
+          redirectingRef.current = true
+          router.replace("/login")
         }
         currentUserRef.current = null
         profileCacheRef.current = null
         setUser(null)
         setRole("")
         setRestaurantId(null)
-        redirectingRef.current = true
-        router.replace("/login")
         return
       }
 
       if ((profile as any).blocked) {
-        await supabase.auth.signOut()
+        // Tenant subscription/profile restrictions apply to private workspace
+        // routes, not to public guest QR menu browsing and ordering.
+        if (isInternalPath(pathname)) {
+          await supabase.auth.signOut()
+          redirectingRef.current = true
+          router.replace(`/login?reason=${encodeURIComponent((profile as any).reason || "Restaurant access is inactive")}`)
+        }
         currentUserRef.current = null
         profileCacheRef.current = null
         setUser(null)
         setRole("")
         setRestaurantId(null)
-        redirectingRef.current = true
-        router.replace(`/login?reason=${encodeURIComponent((profile as any).reason || "Restaurant access is inactive")}`)
         return
       }
 
