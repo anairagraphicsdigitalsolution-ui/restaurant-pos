@@ -513,27 +513,29 @@ async function init() {
         // Tracking is an enhancement, not a prerequisite for a successful
         // order. If a session already exists use it; otherwise create/bind one
         // after the order has been committed.
-        if (!sessionToken && type !== "free") {
-          try {
-            sessionToken = await ensureQrSessionForOrder(newOrderId)
-          } catch (sessionError) {
-            console.warn("QR SESSION AFTER ORDER:", sessionError)
-            sessionToken = ""
-          }
-        }
-
+        // Confirm the order immediately. QR tracking session creation is
+        // optional and runs independently so a slow session endpoint cannot
+        // delay the guest's success screen.
         setTrackedOrderId(newOrderId)
         setTrackedOrder(payload.order)
         setShowCart(false)
         try {
           const lastOrderKey = `anaira:qr-last-order:${slug}:${type}:${id}`
           window.localStorage.setItem(lastOrderKey, String(newOrderId))
-          const trackHash = sessionToken ? `#track=${encodeURIComponent(sessionToken)}` : ""
-          window.history.replaceState(window.history.state, "", `${window.location.origin}${window.location.pathname}?order_id=${encodeURIComponent(newOrderId)}${trackHash}`)
+          window.history.replaceState(window.history.state, "", `${window.location.origin}${window.location.pathname}?order_id=${encodeURIComponent(newOrderId)}`)
         } catch {}
-        setStatusMessage(sessionToken
-          ? `Order #${String(payload?.order?.order_number || "").padStart(4,"0")} is now being tracked live.`
-          : `Order #${String(payload?.order?.order_number || "").padStart(4,"0")} placed successfully.`)
+        setStatusMessage(`Order #${String(payload?.order?.order_number || "").padStart(4,"0")} placed successfully.`)
+
+        if (!sessionToken && type !== "free") {
+          void ensureQrSessionForOrder(newOrderId).then((token) => {
+            if (!token) return
+            try {
+              window.history.replaceState(window.history.state, "", `${window.location.origin}${window.location.pathname}?order_id=${encodeURIComponent(newOrderId)}#track=${encodeURIComponent(token)}`)
+            } catch {}
+          }).catch((sessionError) => {
+            console.warn("QR SESSION BACKGROUND SETUP:", sessionError)
+          })
+        }
       }
       alert("✅ Order placed successfully")
       setCart([])
