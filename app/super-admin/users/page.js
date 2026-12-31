@@ -454,7 +454,28 @@ export default function SuperAdminUsersPage() {
 
   return (
     <main style={styles.page} className="super-admin-users-page">
-      <style jsx global>{`@media (max-width: 640px) { .super-admin-users-page { padding: 16px !important; } .super-admin-users-page section { padding: 20px !important; border-radius: 20px !important; } .super-admin-users-page h1 { font-size: 29px !important; line-height: 1.15 !important; } .super-admin-users-page h2 { font-size: 23px !important; line-height: 1.2 !important; } .super-admin-users-page .users-table-wrap { display: block; } .super-admin-users-page .users-mobile-list { display: none; } .super-admin-users-page input, .super-admin-users-page select { max-width: 100%; } }`}</style>
+      <style jsx global>{`
+.super-admin-users-page .users-mobile-list{display:none}
+.super-admin-users-page .user-mobile-card{border:1px solid rgba(var(--primary-rgb),.22);border-radius:16px;padding:15px;margin-bottom:12px;background:var(--background);min-width:0}
+.super-admin-users-page .user-mobile-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.super-admin-users-page .user-mobile-head b{display:block;font-size:15px;overflow-wrap:anywhere}
+.super-admin-users-page .user-mobile-head small,.super-admin-users-page .user-mobile-details small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.super-admin-users-page .user-mobile-status{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--primary);border:1px solid rgba(var(--primary-rgb),.3);border-radius:20px;padding:5px 8px}
+.super-admin-users-page .user-mobile-details{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px}
+.super-admin-users-page .user-mobile-details strong{display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere;word-break:break-word;margin-top:3px}
+.super-admin-users-page .user-mobile-actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}
+.super-admin-users-page .user-mobile-actions button{flex:1;min-width:110px;padding:10px;border-radius:10px;border:1px solid rgba(var(--primary-rgb),.35);background:transparent;color:var(--primary);font-weight:700}
+.super-admin-users-page .user-mobile-actions button:last-child{border-color:rgba(239,68,68,.35);color:var(--danger)}
+@media(max-width:640px){
+.super-admin-users-page{padding:16px!important}
+.super-admin-users-page section{padding:20px!important;border-radius:20px!important}
+.super-admin-users-page h1{font-size:29px!important;line-height:1.15!important}
+.super-admin-users-page h2{font-size:23px!important;line-height:1.2!important}
+.super-admin-users-page .users-table-wrap{display:none!important}
+.super-admin-users-page .users-mobile-list{display:block!important}
+.super-admin-users-page input,.super-admin-users-page select{max-width:100%}
+}
+`}</style>
       <div style={styles.wrap}>
         <section style={styles.header}>
           <div style={styles.eyebrow}>PREMIUM CONTROL CENTER</div>
