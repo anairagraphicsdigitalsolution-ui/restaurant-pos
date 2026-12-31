@@ -34,7 +34,7 @@ export async function POST(req) {
     if (!data?.length || data.length !== 1) return NextResponse.json({ success: false, error: "Invalid login ID or password" }, { status: 401 })
 
     const account = data[0]
-    const credentials = account.phone ? { phone: account.phone, password } : account.email ? { email: account.email, password } : null
+    // Phone and username are profile-level login aliases. Authenticate with the linked Auth email when available; use Auth phone only for phone-only accounts.\n    const credentials = account.email ? { email: account.email, password } : account.phone ? { phone: account.phone, password } : null
     if (!credentials) return NextResponse.json({ success: false, error: "Invalid login ID or password" }, { status: 401 })
 
     const { data: authData, error: authError } = await supabaseCloudAuth.auth.signInWithPassword(credentials)

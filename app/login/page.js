@@ -33,7 +33,7 @@ export default function Login() {
       const compact = identifier.replace(/[\\s()-]/g, "")
       const isPhone = /^\\+?[1-9]\\d{7,14}$/.test(compact)
 
-      if (!identifier.includes("@") && !isPhone) {
+      if (!identifier.includes("@")) {
         const response = await fetch("/api/auth/username-login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
