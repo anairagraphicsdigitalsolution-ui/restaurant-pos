@@ -2885,3 +2885,131 @@ html[data-theme] tr {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
+
+
+/* Premium guest ordering, cart and product-detail surfaces */
+.qr-floating-cart {
+  border: 1px solid rgba(var(--primary-rgb), .55) !important;
+  background: linear-gradient(115deg, rgba(24,30,42,.98), rgba(10,15,23,.98)) !important;
+  box-shadow: 0 14px 38px rgba(0,0,0,.48), 0 0 0 1px rgba(var(--primary-rgb),.08), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.qr-floating-cart::after {
+  content: "VIEW CART  →";
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  color: var(--primary);
+  margin-left: 12px;
+}
+.qr-cart-overlay {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(2,5,10,.72) !important;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  padding-top: env(safe-area-inset-top);
+}
+.qr-cart-drawer {
+  position: relative !important;
+  width: min(100%, 620px);
+  margin: 0 auto;
+  max-height: min(92dvh, 900px) !important;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) !important;
+  border: 1px solid rgba(var(--primary-rgb),.34) !important;
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0 !important;
+  background: linear-gradient(160deg, #1b2230 0%, #101722 55%, #0b111a 100%) !important;
+  box-shadow: 0 -22px 70px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  overscroll-behavior: contain;
+}
+.qr-cart-drawer::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  margin: -8px auto 17px;
+  background: rgba(255,255,255,.28);
+}
+.qr-cart-header {
+  position: sticky;
+  top: -20px;
+  z-index: 5;
+  padding: 12px 0 15px;
+  margin-bottom: 12px !important;
+  background: linear-gradient(180deg, #1b2230 75%, rgba(27,34,48,0));
+}
+.qr-cart-header h2 {
+  font-size: 22px;
+  letter-spacing: -.035em;
+}
+.qr-cart-item {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 12px;
+  padding: 14px !important;
+  margin-bottom: 12px !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(var(--primary-rgb),.2) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025)) !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.qr-cart-item textarea,
+.qr-cart-drawer textarea,
+.qr-cart-drawer input {
+  font: inherit;
+  box-sizing: border-box;
+  outline: none;
+}
+.qr-cart-drawer textarea:focus,
+.qr-cart-drawer input:focus {
+  border-color: rgba(var(--primary-rgb),.7) !important;
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.12);
+}
+.qr-cart-drawer button,
+.qr-food-modal button {
+  transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+  touch-action: manipulation;
+}
+.qr-cart-drawer button:active,
+.qr-food-modal button:active {
+  transform: scale(.96);
+}
+.qr-cart-drawer button:disabled,
+.qr-food-modal button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.qr-cart-drawer .qr-delete-btn {
+  background: rgba(190,55,55,.16) !important;
+  color: #ff9a9a !important;
+  border-color: rgba(255,120,120,.25) !important;
+}
+.qr-food-overlay {
+  background: rgba(2,5,10,.76) !important;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+.qr-food-modal {
+  border: 1px solid rgba(var(--primary-rgb),.32);
+  background: linear-gradient(155deg, #202838, #111923 72%) !important;
+  box-shadow: 0 -24px 70px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.1);
+}
+.qr-food-hero {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+}
+@media (max-width: 767px) {
+  .qr-cart-drawer { padding-left: 13px !important; padding-right: 13px !important; }
+  .qr-cart-item { grid-template-columns: minmax(0,1fr); }
+  .qr-cart-item > div:last-child { justify-content: flex-end !important; }
+  .qr-cart-drawer .qr-cart-header { top: -20px; }
+  .qr-floating-cart { bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
+  .qr-food-modal { max-height: 94dvh !important; }
+  .qr-food-hero { height: 220px !important; }
+}
