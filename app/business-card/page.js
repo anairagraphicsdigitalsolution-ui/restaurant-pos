@@ -276,6 +276,7 @@ export default function BusinessCardStudio() {
   const [savedAt, setSavedAt] = useState(null)
   const [snapToGrid, setSnapToGrid] = useState(true)
   const [studioHome, setStudioHome] = useState(false)
+  const [mobilePanel, setMobilePanel] = useState("design")
 
   const [business, setBusiness] = useState({
     company: "",
@@ -846,7 +847,7 @@ export default function BusinessCardStudio() {
       </header>
 
       <div className="bc-body">
-        <aside className="bc-left">
+        <aside className={`bc-left ${mobilePanel === "design" ? "mobile-open" : ""}`}>
           <section className="bc-section">
             <div className="bc-section-title">Design</div>
             <div className="bc-tabs">
@@ -1171,7 +1172,7 @@ export default function BusinessCardStudio() {
           </div>
         </main>
 
-        <aside className="bc-right">
+        <aside className={`bc-right ${mobilePanel === "edit" ? "mobile-open" : ""}`}>
           <section className="bc-section">
             <div className="bc-section-title">Quick actions</div>
             <div className="bc-action-grid">
@@ -1329,6 +1330,12 @@ export default function BusinessCardStudio() {
         </aside>
       </div>
 
+      <nav className="bc-mobile-nav" aria-label="Business card editor tools">
+        <button className={mobilePanel === "design" ? "active" : ""} onClick={() => setMobilePanel(mobilePanel === "design" ? "" : "design")}>＋<span>Design</span></button>
+        <button className={mobilePanel === "edit" ? "active" : ""} onClick={() => setMobilePanel(mobilePanel === "edit" ? "" : "edit")}>✎<span>Edit</span></button>
+        <button onClick={() => { setMobilePanel("edit"); setSelected([]) }}>▤<span>Layers</span></button>
+        <button onClick={saveDesign}>▣<span>Save</span></button>
+      </nav>
       <style jsx>{`
 
         *{box-sizing:border-box}
@@ -1355,10 +1362,8 @@ export default function BusinessCardStudio() {
         .bc-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bc-action-grid button{min-height:31px;padding:7px;border:1px solid rgba(255,255,255,.07);border-radius:6px;background:#151a23;color:#9da7b6;font-size:8px;font-weight:750;cursor:pointer}.bc-action-grid button:hover{border-color:rgba(198,138,53,.4);color:#e2b66d}.bc-right .bc-section{padding:0 0 14px;margin-bottom:14px}.bc-right label{display:block;color:#7f8999;font-size:8px;font-weight:800;margin:10px 0 5px}.bc-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bc-live-field{margin-left:5px;color:#5fce91;font-size:6px}.bc-live-note{margin-top:7px;padding:8px;border-radius:7px;background:rgba(75,209,138,.06);border:1px solid rgba(75,209,138,.12);color:#748193;font-size:7px;line-height:1.4}.bc-live-note strong{color:#9bdab7}.bc-right button{cursor:pointer}
         .bc-empty{padding:18px 8px;text-align:center;color:#626d7e;font-size:8px;border:1px dashed rgba(255,255,255,.08);border-radius:8px}.bc-format-select{width:100%;padding:9px 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#10151f;color:#dce1e8;outline:0;font-size:9px}.bc-format-note{margin-top:6px;color:#687384;font-size:7px;line-height:1.35}
         @media (max-width:1100px){.bc-body{grid-template-columns:235px minmax(0,1fr) 255px}.bc-top-status{display:none}.bc-brand{min-width:220px}.bc-stage{padding:30px}.bc-right{padding:11px}}
-        @media (max-width:820px){.bc-app{height:100dvh;min-height:0}.bc-topbar{height:56px;padding:0 9px}.bc-brand{min-width:0}.bc-brand>div:last-child{display:none}.bc-brand-mark{width:31px;height:31px}.bc-back-studio{width:29px;height:29px}.bc-top-actions{gap:4px}.bc-top-actions button{height:29px;padding:0 7px;font-size:8px}.bc-top-actions button:nth-of-type(3),.bc-top-actions button:nth-of-type(4),.bc-divider{display:none}.bc-body{height:calc(100dvh - 56px);grid-template-columns:1fr;position:relative}.bc-left,.bc-right{display:none}.bc-workspace-head{height:46px;padding:0 10px}.bc-stage{padding:24px 12px;align-items:center;justify-content:center}.bc-card-wrap{margin:auto}.bc-workspace{width:100%}
-          .bc-top-actions .bc-primary{padding:0 9px}.bc-zoom button{width:25px;height:25px}
-        }
-        @media (max-width:520px){.bc-top-actions button{font-size:0;width:31px;padding:0}.bc-top-actions button::first-letter{font-size:14px}.bc-top-actions .bc-primary{font-size:8px;width:auto}.bc-workspace-head .bc-muted{display:none}.bc-stage{padding:20px 8px}.bc-zoom span{min-width:36px}.bc-card{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 15px 30px rgba(0,0,0,.4)}}
+        @media (max-width:820px){.bc-app{height:100dvh;min-height:0}.bc-topbar{height:56px;padding:0 9px}.bc-brand{min-width:0}.bc-brand>div:last-child{display:none}.bc-brand-mark{width:31px;height:31px}.bc-back-studio{width:29px;height:29px}.bc-top-actions{gap:4px}.bc-top-actions button{height:29px;padding:0 7px;font-size:8px}.bc-top-actions button:nth-of-type(3),.bc-top-actions button:nth-of-type(4),.bc-divider{display:none}.bc-body{height:calc(100dvh - 56px);grid-template-columns:1fr;position:relative}.bc-left,.bc-right{display:none}.bc-left.mobile-open,.bc-right.mobile-open{display:block;position:fixed;left:8px;right:8px;bottom:66px;top:auto;z-index:40;max-height:48dvh;overflow-y:auto;border:1px solid rgba(198,138,53,.35);border-radius:14px;box-shadow:0 14px 42px rgba(0,0,0,.55);padding-bottom:12px}.bc-workspace-head{height:46px;padding:0 10px}.bc-stage{padding:24px 12px 80px;align-items:center;justify-content:center}.bc-card-wrap{margin:auto}.bc-workspace{width:100%}.bc-mobile-nav{position:fixed;display:flex;left:0;right:0;bottom:0;z-index:50;height:58px;padding:5px 8px calc(5px + env(safe-area-inset-bottom));gap:6px;background:#10141c;border-top:1px solid rgba(255,255,255,.1)}.bc-mobile-nav button{flex:1;min-width:0;border:1px solid transparent;border-radius:9px;background:transparent;color:#aeb6c3;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.bc-mobile-nav button span{font-size:9px;font-weight:700}.bc-mobile-nav button.active{color:#e6b96b;background:rgba(198,138,53,.12);border-color:rgba(198,138,53,.25)}.bc-top-actions .bc-primary{padding:0 9px}.bc-zoom button{width:25px;height:25px}}
+        @media (max-width:520px){.bc-top-actions button{font-size:0;width:31px;padding:0}.bc-top-actions button::first-letter{font-size:14px}.bc-top-actions .bc-primary{font-size:8px;width:auto}.bc-workspace-head .bc-muted{display:none}.bc-stage{padding:20px 8px 82px}.bc-zoom span{min-width:36px}.bc-card{box-shadow:0 0 0 1px rgba(255,255,255,.12),0 15px 30px rgba(0,0,0,.4)}.bc-left.mobile-open,.bc-right.mobile-open{max-height:52dvh}}
 
         .bc-frame-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.bc-frame-grid button{min-height:58px;border:1px solid rgba(255,255,255,.07);background:#141922;border-radius:8px;color:#9da7b6;font-size:7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}.bc-frame-grid button:hover{border-color:rgba(198,138,53,.45);color:#e4b66d}.frame-demo{width:30px;height:24px;border:2px solid #a97931;background:#222b3a;display:block}.frame-demo.rounded{border-radius:7px}.frame-demo.circle{border-radius:50%}.frame-demo.polaroid{border-width:2px 2px 7px}.frame-demo.hex{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}.frame-demo.arch{border-radius:18px 18px 0 0}.bc-frame-note{margin-top:7px;color:#687384;font-size:7px;line-height:1.4}.bc-photo-frame{position:relative;width:100%;height:100%;overflow:hidden;display:flex;align-items:center;justify-content:center}.frame-polaroid{border-radius:2px!important;padding-bottom:12px!important;background:#f5f5f2!important;border-color:#e9e9e5!important}.frame-hex{clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}.frame-arch{border-radius:28px 28px 0 0!important}.bc-frame-placeholder{color:#687384;font-size:9px;font-weight:900;text-align:center;letter-spacing:.12em}.bc-ruler-top{position:absolute;top:7px;left:50%;width:min(80%,1050px);transform:translateX(-50%);display:flex;justify-content:space-between;color:#566173;font-size:6px;pointer-events:none;z-index:4}.bc-ruler-left{position:absolute;left:8px;top:50%;height:min(80%,600px);transform:translateY(-50%);display:flex;flex-direction:column;justify-content:space-between;color:#566173;font-size:6px;pointer-events:none;z-index:4}.bc-guide-btn{height:26px;padding:0 8px;border:1px solid rgba(255,255,255,.08);border-radius:6px;background:#141922;color:#7f8998;font-size:7px;cursor:pointer}.bc-guide-btn.active{color:#e4b66d;border-color:rgba(198,138,53,.35);background:rgba(198,138,53,.08)}.bc-toggle-on{color:#e4b66d!important;border-color:rgba(198,138,53,.35)!important}
       `}</style>
