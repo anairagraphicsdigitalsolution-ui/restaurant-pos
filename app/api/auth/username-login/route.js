@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { supabaseCloudAdmin, supabaseCloudAuth } from "@/lib/supabaseCloudServer"
+import { rateLimit, rateLimitResponse } from "@/lib/publicRateLimit"
 
 export const runtime = "nodejs"
 
@@ -7,6 +8,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const PHONE_RE = /^\+?[1-9]\d{7,14}$/
 
 export async function POST(req) {
+  const limit = rateLimit(req, "login-alias-auth", 10)
+  if (!limit.ok) return rateLimitResponse(limit)
+
   try {
     const body = await req.json()
     const identifier = String(body?.identifier || "").trim()
