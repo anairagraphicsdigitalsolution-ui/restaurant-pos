@@ -10,6 +10,8 @@ export default function SuperAdminUsersPage() {
     role: "admin",
     name: "",
     email: "",
+    phone: "",
+    username: "",
     password: "",
     confirmPassword: ""
   })
@@ -229,8 +231,8 @@ export default function SuperAdminUsersPage() {
       return
     }
 
-    if (!form.email.trim()) {
-      alert("Enter email / login ID")
+    if (!form.email.trim() && !form.phone.trim()) {
+      alert("Enter phone number or email")
       return
     }
 
@@ -266,6 +268,8 @@ export default function SuperAdminUsersPage() {
           role: form.role,
           name: form.name.trim(),
           email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          username: form.username.trim(),
           password: form.password
         })
       })
@@ -279,6 +283,8 @@ export default function SuperAdminUsersPage() {
       setCreated({
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        username: form.username.trim(),
         password: form.password,
         role: form.role,
         restaurant: restaurants.find(r => r.id === form.restaurant_id)?.name || ""
@@ -288,6 +294,8 @@ export default function SuperAdminUsersPage() {
         ...prev,
         name: "",
         email: "",
+        phone: "",
+        username: "",
         password: "",
         confirmPassword: ""
       }))
@@ -443,15 +451,23 @@ export default function SuperAdminUsersPage() {
             </div>
 
             <div style={styles.full}>
-              <label style={styles.label}>Login Email / ID</label>
+              <label style={styles.label}>Email (optional)</label>
               <input
                 type="email"
                 value={form.email}
                 onChange={e => updateField("email", e.target.value)}
-                placeholder="admin@restaurant.com"
+                placeholder="admin@restaurant.com (optional)"
                 style={styles.input}
                 autoComplete="off"
               />
+            </div>
+            <div>
+              <label style={styles.label}>Phone Number (login)</label>
+              <input type="tel" value={form.phone} onChange={e => updateField("phone", e.target.value)} placeholder="+91 98765 43210" style={styles.input} autoComplete="tel" />
+            </div>
+            <div>
+              <label style={styles.label}>Username (optional)</label>
+              <input value={form.username} onChange={e => updateField("username", e.target.value)} placeholder="restaurantadmin" style={styles.input} autoComplete="off" />
             </div>
 
             <div>
@@ -520,7 +536,8 @@ export default function SuperAdminUsersPage() {
               <p><b>Restaurant:</b> {created.restaurant}</p>
               <p><b>Role:</b> {created.role}</p>
               <p><b>Name:</b> {created.name}</p>
-              <p><b>Login ID:</b> {created.email}</p>
+              <p><b>Login ID:</b> {created.phone || created.email}</p>
+              {created.username && <p><b>Username:</b> {created.username}</p>}
               <p><b>Password:</b> {created.password}</p>
               <p style={{ color: "var(--muted)", fontSize: 13 }}>
                 Save these credentials securely and give them only to the

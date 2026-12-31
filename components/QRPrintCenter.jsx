@@ -245,9 +245,12 @@ export default function QRPrintCenter({ superAdmin = false }) {
     }, 120)
   }
 
-  const total = tables.length + rooms.length + (selectedRestaurant?.slug ? 1 : 0)
+  const total = tables.length + rooms.length + (selectedRestaurant?.slug ? 2 : 0)
   const receptionQrUrl = selectedRestaurant?.slug
     ? `${PUBLIC_BASE}/${encodeURIComponent(selectedRestaurant.slug)}/order`
+    : ""
+  const freeReceptionQrUrl = selectedRestaurant?.slug
+    ? qrUrl("free", selectedRestaurant.id)
     : ""
 
   return (
@@ -335,6 +338,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
             <div style={countGrid}>
               <div style={countBox}><strong>{tables.length}</strong><span>Tables</span></div>
               <div style={countBox}><strong>{rooms.length}</strong><span>Rooms</span></div>
+              <div style={countBox}><strong>{selectedRestaurant?.slug ? 2 : 0}</strong><span>Reception</span></div>
               <div style={countBox}><strong>{total}</strong><span>Total QR</span></div>
             </div>
           </div>
@@ -348,6 +352,17 @@ export default function QRPrintCenter({ superAdmin = false }) {
                 <div className="qr-grid" style={qrGrid}>
                   <QRCard type="reception" label="Reception" url={receptionQrUrl}
                     restaurant={selectedRestaurant} canPrint={printEnabled} config={printConfig} />
+                </div>
+              </section>
+            )}
+
+            {freeReceptionQrUrl && (
+              <section style={section}>
+                <div className="print-section-title" style={sectionTitle}>📱 RECEPTION / FREE ORDER QR</div>
+                <div className="qr-grid" style={qrGrid}>
+                  <QRCard type="free" label="Reception / Walk-in" url={freeReceptionQrUrl}
+                    restaurant={selectedRestaurant} canPrint={printEnabled}
+                    config={{ ...printConfig, include_table_number: false }} />
                 </div>
               </section>
             )}
@@ -556,7 +571,7 @@ function QRCard({ type, label, url, restaurant, canPrint = false, config = {} })
   return (
     <article ref={cardRef} className="qr-card" style={qrCard}>
       <div style={qrCardTop}>
-        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : type === "room" ? "ROOM ORDER" : "RESTAURANT MENU"}</span>
+        <span style={qrPill}>{type === "table" ? "TABLE ORDER" : type === "room" ? "ROOM ORDER" : type === "free" ? "RECEPTION ORDER" : "RESTAURANT MENU"}</span>
         <span style={qrBrand}>{restaurant?.name || "Restaurant"}</span>
       </div>
 
@@ -628,7 +643,7 @@ const restaurantLogo = { width: "100%", height: "100%", objectFit: "contain" }
 const restaurantLogoFallback = { fontSize: 28 }
 const restaurantName = { margin: "4px 0", fontSize: 24 }
 const restaurantMeta = { margin: 0, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 620 }
-const countGrid = { display: "grid", gridTemplateColumns: "repeat(3, minmax(70px,1fr))", gap: 10 }
+const countGrid = { display: "grid", gridTemplateColumns: "repeat(4, minmax(70px,1fr))", gap: 10 }
 const countBox = { padding: "10px 14px", borderRadius: 14, background: "rgba(var(--primary-rgb),.06)", border: "1px solid rgba(var(--primary-rgb),.16)", textAlign: "center" }
 const printSheet = { background: "var(--surface)", borderRadius: 28, padding: 28, border: "1px solid rgba(var(--primary-rgb),.16)" }
 const printHeader = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 20, paddingBottom: 22, marginBottom: 24, borderBottom: "2px solid rgba(var(--primary-rgb),.22)" }

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { supabaseCloud } from "@/lib/supabaseCloud"
-import { showBrowserNotification } from "@/lib/browserNotifications"
+import { showBrowserNotification, requestBrowserNotificationPermission } from "@/lib/browserNotifications"
+import { unlockCallingAudio, playNotificationTone } from "@/lib/callingVoice"
 import { useAuth } from "@/components/AuthProvider"
 import { getTenantRuntimeValue } from "@/lib/tenantRuntimeCache"
 
@@ -13,39 +14,6 @@ type Notice = {
   action_url?: string | null
   created_at: string
   type?: string
-}
-
-function playOrderTone() {
-  try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
-    const now = ctx.currentTime
-    const gain = ctx.createGain()
-    gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65)
-    gain.connect(ctx.destination)
-
-    const osc1 = ctx.createOscillator()
-    const osc2 = ctx.createOscillator()
-    osc1.type = "sine"
-    osc2.type = "sine"
-    osc1.frequency.setValueAtTime(880, now)
-    osc1.frequency.setValueAtTime(1175, now + 0.16)
-    osc2.frequency.setValueAtTime(659, now)
-    osc2.frequency.setValueAtTime(880, now + 0.16)
-    osc1.connect(gain)
-    osc2.connect(gain)
-    osc1.start(now)
-    osc2.start(now)
-    osc1.stop(now + 0.65)
-    osc2.stop(now + 0.65)
-
-    window.setTimeout(() => {
-      try { void ctx.close() } catch {}
-    }, 900)
-  } catch {}
 }
 
 export default function OrderNotificationListener({ user: propUser, restaurantId: propRestaurantId, role: propRole }: { user?: any, restaurantId?: string | null, role?: string } = {}) {
@@ -64,14 +32,7 @@ export default function OrderNotificationListener({ user: propUser, restaurantId
 
   const unlockAudio = useCallback(() => {
     if (audioUnlocked.current) return
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-      if (!AudioCtx) return
-      const ctx = new AudioCtx()
-      if (ctx.state === "suspended") void ctx.resume()
-      audioUnlocked.current = true
-      window.setTimeout(() => { try { void ctx.close() } catch {} }, 300)
-    } catch {}
+    audioUnlocked.current = unlockCallingAudio()
   }, [])
 
 
@@ -82,7 +43,7 @@ export default function OrderNotificationListener({ user: propUser, restaurantId
     if (!enabled || !row?.id || seenIds.current.has(row.id)) return
     seenIds.current.add(row.id)
     if (settings.in_app !== false) setNotice(row)
-    if (settings.sound !== false) playOrderTone()
+    if (settings.sound !== false) playNotificationTone()
 
     if (settings.browser === true) {
       showBrowserNotification(row, { enabled: true, prefix: "Anaira" })
@@ -184,6 +145,11 @@ export default function OrderNotificationListener({ user: propUser, restaurantId
               Tap to open Kitchen
             </span>
           </span>
+        </button>
+      )}
+      {permission !== "granted" && permission !== "unsupported" && user && restaurantId && role !== "super_admin" && (
+        <button type="button" onClick={() => void requestPermission()} style={{ position:"fixed", left:14, bottom:14, zIndex:9999, border:0, borderRadius:12, padding:"10px 14px", background:"var(--primary)", color:"#111", fontWeight:800, boxShadow:"0 8px 24px rgba(0,0,0,.2)" }}>
+          {permission === "denied" ? "Browser notifications blocked — allow in site settings" : "Enable sound & browser notifications"}
         </button>
       )}
     </>
