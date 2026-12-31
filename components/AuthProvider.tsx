@@ -231,6 +231,19 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const redirectingRef = useRef(false)
 
   const syncAuth = useCallback(async (knownUser: any = undefined) => {
+    // Public customer QR routes are guest-first and must not bootstrap or
+    // validate the staff/admin Supabase identity at all. This prevents stale
+    // staff sessions, missing profiles, tenant restrictions, or auth startup
+    // failures from interfering with a guest scanning a restaurant QR code.
+    // Internal routes still run the complete auth/profile/tenant gate below.
+    if (!isInternalPath(pathname)) {
+      setUser(null)
+      setRole("")
+      setRestaurantId(null)
+      setLoading(false)
+      return
+    }
+
     if (syncInFlight.current) {
       // If the same user is already being synchronized, do not run a second
       // profile/restaurant/plan lookup. This commonly happened on first login
