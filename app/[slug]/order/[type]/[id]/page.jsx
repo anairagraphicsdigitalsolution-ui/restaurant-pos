@@ -750,11 +750,13 @@ const filteredMenu = menu
 
   if (loading || !themeReady) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "var(--background)", color: "var(--text)" }}>
-        <div style={{ padding: 28, borderRadius: "var(--radius)", background: "var(--surface)", border: "1px solid var(--border)", textAlign: "center" }}>
-          <div style={{ fontSize: 38 }}>🍽️</div>
-          <h2 style={{ margin: "10px 0 6px" }}>Loading restaurant menu…</h2>
-          <p style={{ margin: 0, color: "var(--muted)" }}>Applying restaurant theme and menu settings.</p>
+      <div className="app-loading" role="status" aria-live="polite" aria-label="Loading restaurant menu">
+        <div className="app-loading-card">
+          <div className="app-spinner" aria-hidden="true" />
+          <strong>Loading restaurant menu…</strong>
+          <p style={{ margin: "10px 0 0", color: "rgba(244, 241, 229, .68)", fontSize: 13, lineHeight: 1.55 }}>
+            Applying restaurant theme and menu settings.
+          </p>
         </div>
       </div>
     )
