@@ -337,7 +337,7 @@ export default function QRPrintCenter({ superAdmin = false }) {
             <div style={countGrid}>
               <div style={countBox}><strong>{tables.length}</strong><span>Tables</span></div>
               <div style={countBox}><strong>{rooms.length}</strong><span>Rooms</span></div>
-              <div style={countBox}><strong>{selectedRestaurant?.slug ? 2 : 0}</strong><span>Reception</span></div>
+              <div style={countBox}><strong>{receptionQrUrl ? 1 : 0}</strong><span>Reception</span></div>
               <div style={countBox}><strong>{total}</strong><span>Total QR</span></div>
             </div>
           </div>
