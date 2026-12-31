@@ -30,124 +30,84 @@ export default function Login() {
 
   async function handleLogin() {
     if (!email.trim() || !password) {
-      setErrorMsg("Enter email & password")
+      setErrorMsg("Enter your login ID and password")
       setSuccessMsg("")
       return
     }
-
     setLoading(true)
     setErrorMsg("")
     setSuccessMsg("")
-
     try {
-      let loginIdentifier = email.trim()
-      const isPhone = /^\+?[1-9]\d{7,14}$/.test(loginIdentifier.replace(/[\s()-]/g, ""))
-      let authIdentifier = loginIdentifier
-      let authMode = isPhone ? "phone" : "email"
-      if (isPhone) {
-        authIdentifier = loginIdentifier.replace(/[\s()-]/g, "")
-        if (!authIdentifier.startsWith("+")) authIdentifier = "+91" + authIdentifier
-      } else if (!loginIdentifier.includes("@")) {
-        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:loginIdentifier}) })
-        const lp = await lookup.json().catch(()=>({}))
-        if (!lookup.ok || (!lp?.email && !lp?.phone)) { setErrorMsg(lp?.error || "Login ID not found"); setLoading(false); return }
-        authIdentifier = lp.phone || lp.email
-        authMode = lp.phone ? "phone" : "email"
-      }
-      const { data, error } = await supabaseCloud.auth.signInWithPassword({
-        ...(authMode === "phone" ? { phone: authIdentifier } : { email: authIdentifier.toLowerCase() }),
-        password,
-      })
+      const identifier = email.trim()
+      const compact = identifier.replace(/[\\s()-]/g, "")
+      const isPhone = /^\\+?[1-9]\\d{7,14}$/.test(compact)
 
-      if (error || !data?.user) {
-        setErrorMsg(error?.message?.toLowerCase().includes("email not confirmed")
-          ? "❌ Please confirm your email before logging in."
-          : "❌ Invalid email or password")
-        setLoading(false)
+      if (!identifier.includes("@") && !isPhone) {
+        const response = await fetch("/api/auth/username-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ identifier, password }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload?.session?.access_token || !payload?.session?.refresh_token) {
+          setErrorMsg(payload?.error || "Invalid login ID or password")
+          return
+        }
+        const { data, error } = await supabaseCloud.auth.setSession(payload.session)
+        if (error || !data?.user) setErrorMsg("❌ Invalid login ID or password")
         return
       }
 
-      // AuthProvider owns profile/subscription checks and role-based routing.
-      // Do not query profiles or redirect again here; SIGNED_IN is handled there.
+      const authIdentifier = isPhone ? (compact.startsWith("+") ? compact : "+91" + compact) : identifier.toLowerCase()
+      const { data, error } = await supabaseCloud.auth.signInWithPassword({
+        ...(isPhone ? { phone: authIdentifier } : { email: authIdentifier }),
+        password,
+      })
+      if (error || !data?.user) {
+        setErrorMsg(error?.message?.toLowerCase().includes("email not confirmed")
+          ? "❌ Please confirm your email before logging in."
+          : "❌ Invalid login ID or password")
+      }
     } catch (error) {
       console.error("LOGIN ERROR:", error)
       setErrorMsg("❌ Unable to login. Please try again.")
+    } finally {
       setLoading(false)
     }
   }
-
 
   // ==========================================
   // FORGOT PASSWORD
   // ==========================================
 
   async function handleForgotPassword() {
-
     if (!email.trim()) {
-      setErrorMsg("Please enter your email address first")
+      setErrorMsg("Please enter your registered email address first")
       setSuccessMsg("")
       return
     }
-
+    const resetEmail = email.trim().toLowerCase()
+    if (!resetEmail.includes("@")) {
+      setErrorMsg("For password recovery, enter the registered email address. Username/phone recovery is not available yet.")
+      setSuccessMsg("")
+      return
+    }
     setResetLoading(true)
     setErrorMsg("")
     setSuccessMsg("")
-
     try {
-
-      let resetEmail = email.trim().toLowerCase()
-      if (!resetEmail.includes("@")) {
-        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:resetEmail,password:"placeholder"}) })
-        const lp = await lookup.json().catch(()=>({}))
-        if (!lookup.ok || !lp?.email) { setErrorMsg(lp?.error || "Username not found"); setResetLoading(false); return }
-        resetEmail = lp.email
-      }
-
-      const siteUrl =
-        window.location.origin
-
-      const redirectUrl =
-        `${siteUrl}/reset-password`
-
-      const { error } =
-        await supabaseCloud.auth.resetPasswordForEmail(
-          resetEmail,
-          {
-            redirectTo: redirectUrl
-          }
-        )
-
-      if (error) {
-        setErrorMsg(
-          `❌ ${error.message}`
-        )
-
-        setResetLoading(false)
-        return
-      }
-
-      setSuccessMsg(
-        "✅ Password reset link has been sent to your email."
-      )
-
+      const redirectUrl = `${window.location.origin}/reset-password`
+      const { error } = await supabaseCloud.auth.resetPasswordForEmail(resetEmail, { redirectTo: redirectUrl })
+      if (error) setErrorMsg(`❌ ${error.message}`)
+      else setSuccessMsg("✅ Password reset link has been sent to your email.")
     } catch (error) {
-
-      console.error(
-        "FORGOT PASSWORD ERROR:",
-        error
-      )
-
-      setErrorMsg(
-        "❌ Unable to send password reset email."
-      )
-
+      console.error("FORGOT PASSWORD ERROR:", error)
+      setErrorMsg("❌ Unable to send password reset email.")
     } finally {
-
       setResetLoading(false)
-
     }
   }
-
 
   return (
     <div style={container}>
