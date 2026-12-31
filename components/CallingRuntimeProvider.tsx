@@ -54,20 +54,37 @@ function normaliseConfig(config: any) {
 }
 
 function eventKeyFor(row: Notice) {
-  const type = String(row.type || "").toLowerCase()
-  if (type === "order") return "new_order"
-  if (["success", "order_ready", "ready"].includes(type)) return "order_ready"
-  if (["waiter_call", "waiter", "service_request"].includes(type)) return "waiter_call"
-  if (["payment", "payment_received"].includes(type)) return "payment_received"
+  const type = String(row.type || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")
+  const text = [row.title, row.message, row.action_url, row.status, row.event].filter(Boolean).join(" ").toLowerCase()
+
+  // Explicit event types take priority over free-text classification.
+  if (["new_order", "order_created", "order_received", "order"].includes(type)) return "new_order"
+  if (["order_ready", "ready", "token_ready", "kot_ready", "kitchen_ready"].includes(type)) return type.includes("token") ? "token_ready" : "order_ready"
+  if (["waiter_call", "waiter", "service_request", "table_service"].includes(type)) return type === "table_service" ? "table_service" : "waiter_call"
+  if (["payment", "payment_received", "payment_success", "payment_completed"].includes(type)) return "payment_received"
+  if (["delivery", "delivery_ready", "rider_ready"].includes(type)) return "delivery_ready"
   if (type.includes("token")) return "token_ready"
-  if (type.includes("table")) return "table_service"
   if (type.includes("delivery")) return "delivery_ready"
-  return "new_order"
+  if (type.includes("table")) return "table_service"
+  if (type.includes("waiter") || type.includes("service_request")) return "waiter_call"
+  if (type.includes("payment") || type.includes("paid") || type.includes("settlement")) return "payment_received"
+  if (type.includes("ready") || type.includes("kot") || type.includes("kitchen")) return "order_ready"
+
+  // Some legacy notification rows use a generic type. Inspect their content,
+  // but never turn an unknown event into a false "new order" announcement.
+  if (/waiter|service requested|call(?:ing)? staff/.test(text)) return "waiter_call"
+  if (/payment (?:received|successful|completed)|paid successfully|payment confirmed/.test(text)) return "payment_received"
+  if (/token.{0,20}ready|ready.{0,20}token/.test(text)) return "token_ready"
+  if (/delivery.{0,30}ready|rider.{0,30}ready/.test(text)) return "delivery_ready"
+  if (/table.{0,30}(?:service|requested|call)|(?:service|requested).{0,30}table/.test(text)) return "table_service"
+  if (/order.{0,30}(?:ready|prepared)|(?:ready|prepared).{0,30}order|kot.{0,20}ready|kitchen.{0,20}ready/.test(text)) return "order_ready"
+  if (/new order|order received|new website order|new qr order|order placed|order created/.test(text)) return "new_order"
+  return null
 }
 
 function announcementFor(row: Notice, config: ReturnType<typeof normaliseConfig>) {
   const key = eventKeyFor(row)
-  if (config.events[key] === false) return null
+  if (!key || config.events[key] === false) return null
   const raw = String(row.message || "A new restaurant alert has arrived.")
   const orderMatch = raw.match(/Order\s+#?([a-z0-9-]{3,})/i)
   const orderNumber = orderMatch?.[1] || ""

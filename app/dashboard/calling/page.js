@@ -18,14 +18,26 @@ const DEFAULT_ASSETS = Object.fromEntries(EVENT_DEFS.map(x=>[x.key,{url:"",path:
 function clamp(value,min,max){return Math.max(min,Math.min(max,Number(value)))}
 function normaliseAssets(input){return {...DEFAULT_ASSETS,...(input&&typeof input==="object"?input:{})}}
 function eventKeyFor(row){
-  const t=String(row?.type||"").toLowerCase()
-  if(t==="order") return "new_order"
-  if(t==="success"||t==="order_ready"||t==="ready") return "order_ready"
-  if(t==="waiter_call"||t==="waiter"||t==="service_request") return "waiter_call"
-  if(t==="payment"||t==="payment_received") return "payment_received"
-  if(t.includes("token")) return "token_ready"
-  if(t.includes("table")) return "table_service"
-  if(t.includes("delivery")) return "delivery_ready"
+  const t=String(row?.type||"").trim().toLowerCase().replace(/[\\s-]+/g,"_")
+  const text=[row?.title,row?.message,row?.action_url,row?.status,row?.event].filter(Boolean).join(" ").toLowerCase()
+  if(["new_order","order_created","order_received","order"].includes(t))return "new_order"
+  if(["order_ready","ready","token_ready","kot_ready","kitchen_ready"].includes(t))return t.includes("token")?"token_ready":"order_ready"
+  if(["waiter_call","waiter","service_request","table_service"].includes(t))return t==="table_service"?"table_service":"waiter_call"
+  if(["payment","payment_received","payment_success","payment_completed"].includes(t))return "payment_received"
+  if(["delivery","delivery_ready","rider_ready"].includes(t))return "delivery_ready"
+  if(t.includes("token"))return "token_ready"
+  if(t.includes("delivery"))return "delivery_ready"
+  if(t.includes("table"))return "table_service"
+  if(t.includes("waiter")||t.includes("service_request"))return "waiter_call"
+  if(t.includes("payment")||t.includes("paid")||t.includes("settlement"))return "payment_received"
+  if(t.includes("ready")||t.includes("kot")||t.includes("kitchen"))return "order_ready"
+  if(/waiter|service requested|call(?:ing)? staff/.test(text))return "waiter_call"
+  if(/payment (?:received|successful|completed)|paid successfully|payment confirmed/.test(text))return "payment_received"
+  if(/token.{0,20}ready|ready.{0,20}token/.test(text))return "token_ready"
+  if(/delivery.{0,30}ready|rider.{0,30}ready/.test(text))return "delivery_ready"
+  if(/table.{0,30}(?:service|requested|call)|(?:service|requested).{0,30}table/.test(text))return "table_service"
+  if(/order.{0,30}(?:ready|prepared)|(?:ready|prepared).{0,30}order|kot.{0,20}ready|kitchen.{0,20}ready/.test(text))return "order_ready"
+  if(/new order|order received|new website order|new qr order|order placed|order created/.test(text))return "new_order"
   return null
 }
 
@@ -77,8 +89,8 @@ export default function CallingDevicePage(){
 
   const speak=useCallback((row)=>{
     const cfg=configRef.current;if(!cfg.enabled)return false
-    const key=eventKeyFor(row)||"new_order"
-    if(cfg.events[key]===false)return false
+    const key=eventKeyFor(row)
+    if(!key||cfg.events[key]===false)return false
     const raw=String(row?.message||"A new restaurant alert has arrived.")
     const match=raw.match(/Order\s+#?([a-z0-9-]{3,})/i);const orderNumber=match?.[1]||""
     let text=String(row?.title||"Restaurant alert")+". "+raw
