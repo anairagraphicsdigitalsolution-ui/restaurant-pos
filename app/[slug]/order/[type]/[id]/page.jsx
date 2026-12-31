@@ -1084,6 +1084,7 @@ currentBanner===index
     <button
       type="button"
       key={cat}
+      className="qr-category-chip"
       onClick={() => setSelectedCategory(cat)}
      style={{
     ...categoryBtn,
@@ -1126,6 +1127,7 @@ currentBanner===index
 
       <div
         key={item.id}
+        className="qr-menu-card"
         style={{...card,opacity:itemAvailable?1:.58}}
   onClick={() => itemAvailable && openFood(item)}
   onMouseEnter={(e)=>{
