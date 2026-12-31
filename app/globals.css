@@ -3129,3 +3129,90 @@ html[data-theme] tr {
     transition: none !important;
   }
 }
+
+
+/* Full QR guest page: immersive depth, not just isolated product tiles */
+.qr-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 8% 18%, rgba(var(--primary-rgb),.105), transparent 34%),
+    radial-gradient(ellipse at 92% 52%, rgba(38,105,92,.11), transparent 36%),
+    linear-gradient(155deg, #0b111b 0%, #121a27 48%, #090f18 100%) !important;
+}
+.qr-page > .qr-hero {
+  border: 1px solid rgba(var(--primary-rgb),.2);
+  border-top: 0;
+  border-radius: 0 0 27px 27px;
+  box-shadow: 0 18px 38px rgba(0,0,0,.42), inset 0 -1px 0 rgba(255,255,255,.12);
+}
+.qr-page > .qr-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, rgba(255,255,255,.12), transparent 26%, transparent 72%, rgba(var(--primary-rgb),.08));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -35px 55px rgba(0,0,0,.2);
+}
+.qr-page > .qr-hero img {
+  filter: saturate(1.08) contrast(1.03);
+}
+.qr-page .qr-header {
+  position: relative;
+  z-index: 3;
+  margin: 0 10px;
+  padding: 15px 13px !important;
+  border: 1px solid rgba(var(--primary-rgb),.24) !important;
+  border-radius: 0 0 22px 22px !important;
+  background: linear-gradient(145deg, rgba(31,39,54,.98), rgba(13,20,31,.98)) !important;
+  box-shadow: 0 12px 28px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.1) !important;
+}
+.qr-page .qr-header img {
+  border: 1px solid rgba(var(--primary-rgb),.68) !important;
+  box-shadow: 0 0 0 4px rgba(var(--primary-rgb),.08), 0 7px 18px rgba(0,0,0,.36) !important;
+}
+.qr-page .qr-header-action {
+  min-height: 48px;
+  border: 1px solid rgba(var(--primary-rgb),.34) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.11), rgba(255,255,255,.025)) !important;
+  box-shadow: 0 5px 0 rgba(0,0,0,.2), 0 9px 18px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  transition: transform .18s ease, box-shadow .18s ease !important;
+}
+.qr-page .qr-header-action:active {
+  transform: translateY(3px) !important;
+  box-shadow: 0 2px 0 rgba(0,0,0,.2), 0 4px 8px rgba(0,0,0,.2) !important;
+}
+.qr-page .qr-header h1 {
+  letter-spacing: -.035em;
+  text-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+.qr-page .qr-header .qr-header-actions { gap: 9px !important; }
+.qr-page .qr-menu-grid { transform-style: preserve-3d; }
+.qr-page .qr-menu-card {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+.qr-page .qr-cart-drawer {
+  border-top: 1px solid rgba(var(--primary-rgb),.4) !important;
+}
+@media (max-width: 767px) {
+  .qr-page > .qr-hero { height: clamp(245px, 70vw, 320px) !important; }
+  .qr-page .qr-header {
+    margin: 0 8px;
+    padding: 13px 10px !important;
+  }
+  .qr-page .qr-header-action {
+    min-height: 43px;
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+  }
+  .qr-page .qr-header img { width: 62px !important; height: 62px !important; }
+}
+@media (max-width: 360px) {
+  .qr-page .qr-header { padding: 11px 8px !important; }
+  .qr-page .qr-header img { width: 52px !important; height: 52px !important; }
+  .qr-page .qr-header-action { padding: 7px !important; }
+}
