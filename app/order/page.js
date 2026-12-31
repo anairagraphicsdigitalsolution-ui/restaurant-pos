@@ -203,35 +203,37 @@ export default function OrderPage() {
     const hubOn = plugin?.enabled === true
     setOperationsHubEnabled(hubOn)
     if (rest) { setRestaurant(rest); setRestaurantName(rest.name || "") }
-    const [groupResult, modifierResult, linkResult] = hubOn
-      ? await Promise.all([
-          supabaseCloud.from("modifier_groups").select("*").eq("restaurant_id", rid).eq("active", true).order("created_at"),
-          supabaseCloud.from("modifiers").select("*").eq("restaurant_id", rid).eq("active", true).order("created_at"),
-          supabaseCloud.from("menu_item_modifier_groups").select("menu_item_id,modifier_group_id").eq("restaurant_id", rid),
-        ])
-      : [empty, empty, empty]
+    let loadedOffers = offerResult.data || []
+    const productOfferIds = loadedOffers
+      .filter(o => String(o.target_type || "all").toLowerCase() === "products")
+      .map(o => o.id).filter(Boolean)
+
+    // Modifier metadata and offer-product mappings are independent once the
+    // core offer list is available. Fetch them together to remove a serial
+    // network round trip from POS initialization.
+    const [modifierResults, offerProductsResult] = await Promise.all([
+      hubOn
+        ? Promise.all([
+            supabaseCloud.from("modifier_groups").select("*").eq("restaurant_id", rid).eq("active", true).order("created_at"),
+            supabaseCloud.from("modifiers").select("*").eq("restaurant_id", rid).eq("active", true).order("created_at"),
+            supabaseCloud.from("menu_item_modifier_groups").select("menu_item_id,modifier_group_id").eq("restaurant_id", rid),
+          ])
+        : Promise.resolve([empty, empty, empty]),
+      productOfferIds.length
+        ? supabaseCloud.from("offer_products").select("offer_id,menu_item_id,variant_id").in("offer_id", productOfferIds)
+        : Promise.resolve({ data: [], error: null })
+    ])
+    const [groupResult, modifierResult, linkResult] = modifierResults
     const variantMap = {}
     ;(variantResult.data || []).forEach(v => { (variantMap[v.menu_item_id] ||= []).push(v) })
     setMenu((menuResult.data || []).map(i => ({ ...i, variants: variantMap[i.id] || [] })))
     setTables(tableResult.data || [])
     setRooms(roomResult.data || [])
     setDeliveryZones(zoneResult.data || [])
-    let loadedOffers = offerResult.data || []
-    const productOfferIds = loadedOffers
-      .filter(o => String(o.target_type || "all").toLowerCase() === "products")
-      .map(o => o.id).filter(Boolean)
-    if (productOfferIds.length) {
-      const { data: offerProducts, error: offerProductsError } = await supabaseCloud
-        .from("offer_products")
-        .select("offer_id,menu_item_id,variant_id")
-        .in("offer_id", productOfferIds)
-      if (offerProductsError) console.warn("POS OFFER PRODUCTS:", offerProductsError.message)
-      const byOffer = {}
-      ;(offerProducts || []).forEach(row => { (byOffer[row.offer_id] ||= []).push(row) })
-      loadedOffers = loadedOffers.map(o => ({ ...o, offer_products: byOffer[o.id] || [] }))
-    } else {
-      loadedOffers = loadedOffers.map(o => ({ ...o, offer_products: [] }))
-    }
+    if (offerProductsResult.error) console.warn("POS OFFER PRODUCTS:", offerProductsResult.error.message)
+    const byOffer = {}
+    ;(offerProductsResult.data || []).forEach(row => { (byOffer[row.offer_id] ||= []).push(row) })
+    loadedOffers = loadedOffers.map(o => ({ ...o, offer_products: byOffer[o.id] || [] }))
     setOffers(loadedOffers)
     setModifierGroups(groupResult.data || [])
     setModifiers(modifierResult.data || [])
