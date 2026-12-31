@@ -58,6 +58,19 @@ export async function GET(request) {
     }
 
     const { db } = auth
+    const { searchParams } = new URL(request.url)
+    if (searchParams.get("type") === "users") {
+      const { data: users, error: usersError } = await db
+        .from("profiles")
+        .select("id, email, phone, username, display_name, role, restaurant_id, restaurants(name)")
+        .in("role", ["admin", "staff"])
+        .order("display_name", { ascending: true })
+      if (usersError) {
+        console.error("SUPER ADMIN USER LIST ERROR:", usersError)
+        return NextResponse.json({ success: false, error: "Unable to load user list" }, { status: 400 })
+      }
+      return NextResponse.json({ success: true, users: users || [] }, { headers: { "Cache-Control": "no-store" } })
+    }
 
     const { data: restaurants, error } = await db
       .from("restaurants")
@@ -272,5 +285,57 @@ export async function POST(request) {
       },
       { status: 500 }
     )
+  }
+}
+
+
+export async function PATCH(request) {
+  try {
+    const auth = await authenticateSuperAdmin(request)
+    if (auth.error) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+    const { db, user: actor } = auth
+    const body = await request.json()
+    const userId = String(body?.user_id || "").trim()
+    const password = String(body?.password || "")
+    if (!userId || password.length < 8 || password.length > 128) {
+      return NextResponse.json({ success: false, error: "Select a user and enter a password of at least 8 characters" }, { status: 400 })
+    }
+    if (userId === actor.id) return NextResponse.json({ success: false, error: "Use your own account security settings to change your password" }, { status: 400 })
+    const { data: target, error: targetError } = await db.from("profiles").select("id, role").eq("id", userId).maybeSingle()
+    if (targetError || !target || !["admin", "staff"].includes(target.role)) {
+      return NextResponse.json({ success: false, error: "User not found or not eligible for password management" }, { status: 404 })
+    }
+    const { error } = await db.auth.admin.updateUserById(userId, { password })
+    if (error) throw error
+    return NextResponse.json({ success: true, message: "User password updated successfully" }, { headers: { "Cache-Control": "no-store" } })
+  } catch (error) {
+    console.error("SUPER ADMIN PASSWORD UPDATE ERROR:", error)
+    return NextResponse.json({ success: false, error: error?.message || "Unable to update password" }, { status: 500 })
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const auth = await authenticateSuperAdmin(request)
+    if (auth.error) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
+    const { db, user: actor } = auth
+    const { searchParams } = new URL(request.url)
+    const userId = String(searchParams.get("user_id") || "").trim()
+    if (!userId) return NextResponse.json({ success: false, error: "User ID is required" }, { status: 400 })
+    if (userId === actor.id) return NextResponse.json({ success: false, error: "You cannot delete your own account" }, { status: 400 })
+    const { data: target, error: targetError } = await db.from("profiles").select("id, role, restaurant_id").eq("id", userId).maybeSingle()
+    if (targetError || !target || !["admin", "staff"].includes(target.role)) {
+      return NextResponse.json({ success: false, error: "User not found or not eligible for deletion" }, { status: 404 })
+    }
+    if (target.role === "admin" && target.restaurant_id) {
+      await db.from("restaurants").update({ owner_id: null }).eq("id", target.restaurant_id).eq("owner_id", userId)
+    }
+    const { error: deleteError } = await db.auth.admin.deleteUser(userId)
+    if (deleteError) throw deleteError
+    await db.from("profiles").delete().eq("id", userId)
+    return NextResponse.json({ success: true, message: "User deleted successfully" }, { headers: { "Cache-Control": "no-store" } })
+  } catch (error) {
+    console.error("SUPER ADMIN USER DELETE ERROR:", error)
+    return NextResponse.json({ success: false, error: error?.message || "Unable to delete user" }, { status: 500 })
   }
 }

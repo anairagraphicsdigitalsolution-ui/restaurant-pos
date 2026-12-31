@@ -5,6 +5,12 @@ import { supabaseCloud } from "@/lib/supabaseCloud"
 
 export default function SuperAdminUsersPage() {
   const [restaurants, setRestaurants] = useState([])
+  const [users, setUsers] = useState([])
+  const [usersLoading, setUsersLoading] = useState(false)
+  const [userSearch, setUserSearch] = useState("")
+  const [passwordTarget, setPasswordTarget] = useState(null)
+  const [newUserPassword, setNewUserPassword] = useState("")
+  const [userActionLoading, setUserActionLoading] = useState(false)
   const [form, setForm] = useState({
     restaurant_id: "",
     role: "admin",
@@ -71,6 +77,7 @@ export default function SuperAdminUsersPage() {
       }
 
       setRestaurants(result.restaurants || [])
+      await loadUsers(session.access_token)
 
       if (!form.restaurant_id && result.restaurants?.length) {
         setForm(prev => ({
@@ -84,6 +91,48 @@ export default function SuperAdminUsersPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  async function loadUsers(accessToken) {
+    try {
+      setUsersLoading(true)
+      let token = accessToken
+      if (!token) { const { data: { session } } = await supabaseCloud.auth.getSession(); token = session?.access_token }
+      if (!token) throw new Error("Login session expired")
+      const response = await fetch("/api/super-admin/users?type=users", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || "Unable to load users")
+      setUsers(result.users || [])
+    } catch (error) { console.error("LOAD SUPER ADMIN USERS ERROR:", error); alert(error.message || "Unable to load users") }
+    finally { setUsersLoading(false) }
+  }
+
+  async function changeUserPassword() {
+    if (!passwordTarget || newUserPassword.length < 8) return alert("Password must be at least 8 characters")
+    try {
+      setUserActionLoading(true)
+      const { data: { session } } = await supabaseCloud.auth.getSession()
+      if (!session?.access_token) throw new Error("Login session expired")
+      const response = await fetch("/api/super-admin/users", { method:"PATCH", headers:{ "Content-Type":"application/json", Authorization:`Bearer ${session.access_token}` }, body:JSON.stringify({ user_id:passwordTarget.id, password:newUserPassword }) })
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || "Unable to update password")
+      alert("Password updated successfully"); setPasswordTarget(null); setNewUserPassword("")
+    } catch (error) { alert(error.message || "Unable to update password") }
+    finally { setUserActionLoading(false) }
+  }
+
+  async function deleteUserAccount(target) {
+    if (!window.confirm(`Permanently delete ${target.display_name || target.email || target.phone || "this user"}? This cannot be undone.`)) return
+    try {
+      setUserActionLoading(true)
+      const { data: { session } } = await supabaseCloud.auth.getSession()
+      if (!session?.access_token) throw new Error("Login session expired")
+      const response = await fetch(`/api/super-admin/users?user_id=${encodeURIComponent(target.id)}`, { method:"DELETE", headers:{ Authorization:`Bearer ${session.access_token}` } })
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || "Unable to delete user")
+      setUsers(prev=>prev.filter(user=>user.id!==target.id)); alert("User deleted successfully")
+    } catch (error) { alert(error.message || "Unable to delete user") }
+    finally { setUserActionLoading(false) }
   }
 
   async function loadPaymentAccount(restaurantId) {
@@ -405,6 +454,29 @@ export default function SuperAdminUsersPage() {
           <p style={{ color: "var(--muted)", margin: 0 }}>
             Create restaurant Admin and Staff login accounts.
           </p>
+        </section>
+
+        <section style={{ ...styles.card, marginBottom:24 }}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+            <div><div style={styles.eyebrow}>ACCOUNT DIRECTORY</div><h2 style={{ margin:"8px 0 4px", color:"var(--text)" }}>All Restaurant Users</h2><p style={{ margin:0, color:"var(--muted)", fontSize:13 }}>Manage Admin and Staff access, passwords and accounts.</p></div>
+            <button type="button" onClick={()=>loadUsers()} disabled={usersLoading} style={{ ...styles.button, width:"auto", margin:0, padding:"11px 16px", fontSize:13 }}>{usersLoading ? "Refreshing..." : "↻ Refresh"}</button>
+          </div>
+          <input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search users, phone, username or restaurant" style={{ ...styles.input, marginTop:18 }} />
+          <div style={{ overflowX:"auto", marginTop:14 }}><table style={{ width:"100%", borderCollapse:"collapse", minWidth:680, fontSize:13 }}>
+            <thead><tr>{["User","Login details","Restaurant","Role","Actions"].map(label=><th key={label} style={{ textAlign:"left", padding:12, color:"var(--primary)", borderBottom:"1px solid rgba(var(--primary-rgb),.25)" }}>{label}</th>)}</tr></thead>
+            <tbody>{users.filter(u=>[u.display_name,u.email,u.phone,u.username,u.restaurants?.name,u.role].filter(Boolean).join(" ").toLowerCase().includes(userSearch.toLowerCase())).map(u=><tr key={u.id}>
+              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}><b>{u.display_name || "Unnamed user"}</b><div style={{ color:"var(--muted)", fontSize:11 }}>{u.id.slice(0,8)}…</div></td>
+              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.email || "—"}<div style={{ color:"var(--muted)" }}>{u.phone || u.username || "—"}</div></td>
+              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.restaurants?.name || "—"}</td><td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.role}</td>
+              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)", whiteSpace:"nowrap" }}><button type="button" disabled={userActionLoading} onClick={()=>{setPasswordTarget(u);setNewUserPassword("")}} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(var(--primary-rgb),.35)", background:"transparent", color:"var(--primary)", cursor:"pointer", marginRight:6 }}>Change password</button><button type="button" disabled={userActionLoading} onClick={()=>deleteUserAccount(u)} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(239,68,68,.35)", background:"rgba(239,68,68,.08)", color:"var(--danger)", cursor:"pointer" }}>Delete</button></td>
+            </tr>)}
+            {!usersLoading && users.length===0 && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--muted)" }}>No Admin or Staff accounts found.</td></tr>}
+          </tbody></table></div>
+          {passwordTarget && <div style={{ marginTop:18, padding:18, borderRadius:14, border:"1px solid rgba(var(--primary-rgb),.3)", background:"var(--background)" }}>
+            <b>Change password — {passwordTarget.display_name || passwordTarget.email || passwordTarget.phone}</b>
+            <input type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="New password (minimum 8 characters)" autoComplete="new-password" style={{ ...styles.input, marginTop:12 }} />
+            <div style={{ display:"flex", gap:10, marginTop:12 }}><button type="button" disabled={userActionLoading} onClick={changeUserPassword} style={{ ...styles.button, width:"auto", margin:0, padding:"11px 16px", fontSize:13 }}>{userActionLoading ? "Saving..." : "Save password"}</button><button type="button" onClick={()=>{setPasswordTarget(null);setNewUserPassword("")}} style={{ ...styles.button, width:"auto", margin:0, padding:"11px 16px", fontSize:13, background:"transparent", color:"var(--text)", border:"1px solid rgba(var(--muted-rgb),.25)" }}>Cancel</button></div>
+          </div>}
         </section>
 
         <section style={styles.card}>
