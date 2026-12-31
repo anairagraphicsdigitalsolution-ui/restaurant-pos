@@ -153,6 +153,7 @@ async function loadRestaurant() {
   useEffect(()=>{
   if(restaurant){
     fetchItems()
+    fetchUsageHistory()
   }
 },[restaurant])
 async function handleNameChange(e) {
@@ -241,85 +242,134 @@ setLoading(false)
   }
 
   if (editingId) {
+    const currentItem = items.find(item => item.id === editingId)
+    if (!currentItem) {
+      alert("Inventory item not found. Refresh and try again.")
+      return
+    }
 
-    await supabaseCloud
+    const nextQuantity = Number(qty)
+    if (!Number.isFinite(nextQuantity) || nextQuantity < 0) {
+      alert("Enter a valid non-negative quantity")
+      return
+    }
 
+    // Keep metadata edits separate from stock movement. Quantity changes must
+    // pass through the server-side adjustment RPC so the ledger is updated.
+    const { error: updateError } = await supabaseCloud
       .from("inventory")
-
       .update({
-
         name,
-
-        quantity:Number(qty),
-        restaurant_id:restaurant.id,
-
         unit,
-
         category,
-
         supplier,
-
         min_stock:Number(minStock),
-
-cost_price:Number(costPrice)||0,
-
-
-
-expiry_date:expiryDate,
-
-notes:notes
-
+        cost_price:Number(costPrice)||0,
+        expiry_date:expiryDate || null,
+        notes
       })
-
       .eq("id",editingId)
-.eq("restaurant_id",restaurant.id)
+      .eq("restaurant_id",restaurant.id)
+
+    if (updateError) {
+      alert(updateError.message || "Unable to update inventory item")
+      return
+    }
+
+    const delta = nextQuantity - Number(currentItem.quantity || 0)
+    if (delta !== 0) {
+      const { data: sessionData } = await supabaseCloud.auth.getSession()
+      const token = sessionData?.session?.access_token
+      if (!token) {
+        alert("Login session expired. Item details saved; stock quantity was not changed.")
+        await fetchItems()
+        return
+      }
+
+      const response = await fetch("/api/inventory/adjust", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          inventory_id: editingId,
+          delta,
+          reason: "Inventory item edit"
+        })
+      })
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        alert(result.error || "Item details saved, but stock quantity was not changed.")
+        await fetchItems()
+        return
+      }
+    }
 
     setEditingId(null)
-
   }
 
-  else{
+  else {
+    const initialQuantity = Number(qty)
+    if (!Number.isFinite(initialQuantity) || initialQuantity < 0) {
+      alert("Enter a valid non-negative quantity")
+      return
+    }
 
-    await supabaseCloud
+    // Create the catalogue item at zero stock first. Opening stock is then
+    // recorded through the trusted adjustment RPC like later stock changes.
+    const { data: createdItem, error: createError } = await supabaseCloud
+      .from("inventory")
+      .insert([{
+        name,
+        restaurant_id: restaurant.id,
+        quantity: 0,
+        unit,
+        category,
+        supplier,
+        min_stock: Number(minStock),
+        sku: Math.random().toString(36).substring(2, 8).toUpperCase(),
+        cost_price: Number(costPrice) || 0,
+        expiry_date: expiryDate || null,
+        notes,
+        created_at: new Date().toISOString()
+      }])
+      .select("id")
+      .single()
 
-.from("inventory")
+    if (createError || !createdItem?.id) {
+      alert(createError?.message || "Unable to create inventory item")
+      return
+    }
 
-.insert([
+    if (initialQuantity > 0) {
+      try {
+        const { data: sessionData } = await supabaseCloud.auth.getSession()
+        const token = sessionData?.session?.access_token
+        if (!token) throw new Error("Login session expired")
 
-{
-name,
-restaurant_id:restaurant.id,
-quantity:Number(qty),
-unit,
-
-category,
-
-supplier,
-
-min_stock:Number(minStock),
-
-sku:
-
-Math.random()
-
-.toString(36)
-
-.substring(2,8)
-
-.toUpperCase(),
-
-cost_price:Number(costPrice)||0,
-
-expiry_date:expiryDate,
-
-notes:notes,
-
-created_at:new Date().toISOString()
-
-}
-
-])
-
+        const response = await fetch("/api/inventory/adjust", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            inventory_id: createdItem.id,
+            delta: initialQuantity,
+            reason: "Opening stock"
+          })
+        })
+        const result = await response.json()
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || "Opening stock could not be recorded")
+        }
+      } catch (error) {
+        alert(`Item created with zero stock. Opening stock was not recorded: ${error.message}`)
+        await fetchItems()
+        return
+      }
+    }
   }
 
   setName("")
@@ -419,13 +469,16 @@ const ok=window.confirm(
 
 if(!ok) return
 
-await supabaseCloud
+const { error } = await supabaseCloud
+  .from("inventory")
+  .delete()
+  .eq("id",id)
+  .eq("restaurant_id",restaurant.id)
 
-.from("inventory")
-
-.delete()
-.eq("id",id)
-.eq("restaurant_id",restaurant.id)
+if (error) {
+  alert(error.message || "Unable to delete inventory item")
+  return
+}
 
 fetchItems()
 
