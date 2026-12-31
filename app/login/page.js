@@ -218,7 +218,7 @@ export default function Login() {
         .login-submit:hover:before{left:120%}
         .login-security{background:linear-gradient(110deg,rgba(54,119,100,.1),rgba(12,27,30,.18));border-color:rgba(116,190,160,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
         @keyframes chip-float{0%,100%{translate:0 0}50%{translate:0 -8px}}
-        @media(max-width:850px){.login-layout{filter:none}.login-card{transform:none;box-shadow:inset 1px 1px 0 rgba(255,255,255,.13),0 30px 75px rgba(0,0,0,.58),0 0 55px rgba(198,148,54,.08)}}
+        @media(max-width:850px){.login-layout{filter:none;perspective:1100px;gap:16px}.login-showcase{display:flex;min-height:245px;padding:18px 20px 14px;border-radius:22px;transform:rotateX(2deg);transform-origin:center bottom;box-shadow:inset 1px 1px 0 rgba(255,255,255,.12),0 24px 55px rgba(0,0,0,.5),0 0 35px rgba(25,117,96,.1)}.showcase-top{font-size:8px;letter-spacing:1.5px}.orbit-stage{height:155px;margin:0;transform:scale(.58);transform-origin:center center}.showcase-copy{display:none}.showcase-foot{font-size:7px;letter-spacing:1px}.login-card{transform:rotateX(2deg) translateZ(8px);transform-style:preserve-3d;box-shadow:inset 1px 1px 0 rgba(255,255,255,.16),inset -2px -3px 0 rgba(0,0,0,.5),0 32px 75px rgba(0,0,0,.62),0 0 55px rgba(198,148,54,.1)}}
         @media(prefers-reduced-motion:reduce){.chip-one,.chip-two{animation:none}.login-submit:before{display:none}}
 
       `}</style>
