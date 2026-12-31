@@ -454,7 +454,7 @@ export default function SuperAdminUsersPage() {
 
   return (
     <main style={styles.page} className="super-admin-users-page">
-      <style jsx global>{`@media (max-width: 640px) { .super-admin-users-page { padding: 16px !important; } .super-admin-users-page section { padding: 20px !important; border-radius: 20px !important; } .super-admin-users-page h1 { font-size: 29px !important; line-height: 1.15 !important; } .super-admin-users-page h2 { font-size: 23px !important; line-height: 1.2 !important; } .super-admin-users-page table { min-width: 610px !important; } .super-admin-users-page input, .super-admin-users-page select { max-width: 100%; } }`}</style>
+      <style jsx global>{`@media (max-width: 640px) { .super-admin-users-page { padding: 16px !important; } .super-admin-users-page section { padding: 20px !important; border-radius: 20px !important; } .super-admin-users-page h1 { font-size: 29px !important; line-height: 1.15 !important; } .super-admin-users-page h2 { font-size: 23px !important; line-height: 1.2 !important; } .super-admin-users-page .users-table-wrap { display: block; } .super-admin-users-page .users-mobile-list { display: none; } .super-admin-users-page input, .super-admin-users-page select { max-width: 100%; } }`}</style>
       <div style={styles.wrap}>
         <section style={styles.header}>
           <div style={styles.eyebrow}>PREMIUM CONTROL CENTER</div>
@@ -470,7 +470,7 @@ export default function SuperAdminUsersPage() {
             <button type="button" onClick={()=>loadUsers()} disabled={usersLoading} style={{ ...styles.button, width:"auto", margin:0, padding:"11px 16px", fontSize:13 }}>{usersLoading ? "Refreshing..." : "↻ Refresh"}</button>
           </div>
           <input value={userSearch} onChange={e=>setUserSearch(e.target.value)} placeholder="Search users, phone, username or restaurant" style={{ ...styles.input, marginTop:18 }} />
-          <div style={{ overflowX:"auto", marginTop:14 }}><table style={{ width:"100%", borderCollapse:"collapse", minWidth:680, fontSize:13 }}>
+          <div className="users-table-wrap" style={{ overflowX:"auto", marginTop:14 }}><table style={{ width:"100%", borderCollapse:"collapse", minWidth:680, fontSize:13 }}>
             <thead><tr>{["User","Login details","Restaurant","Role","Actions"].map(label=><th key={label} style={{ textAlign:"left", padding:12, color:"var(--primary)", borderBottom:"1px solid rgba(var(--primary-rgb),.25)" }}>{label}</th>)}</tr></thead>
             <tbody>{users.filter(u=>[u.display_name,u.email,u.phone,u.username,u.restaurants?.name,u.role].filter(Boolean).join(" ").toLowerCase().includes(userSearch.toLowerCase())).map(u=><tr key={u.id}>
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}><b>{u.display_name || "Unnamed user"}</b><div style={{ color:"var(--muted)", fontSize:11 }}>{u.id.slice(0,8)}…</div></td>
@@ -482,6 +482,18 @@ export default function SuperAdminUsersPage() {
             {!usersLoading && usersError && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--danger)" }}>Unable to load users: {usersError} <button type="button" onClick={()=>loadUsers()} style={{ marginLeft:8, padding:"7px 12px", borderRadius:8, border:"1px solid currentColor", background:"transparent", color:"inherit" }}>Retry</button></td></tr>}
             {!usersLoading && !usersError && users.length===0 && <tr><td colSpan={5} style={{ padding:18, textAlign:"center", color:"var(--muted)" }}>No Admin or Staff accounts found.</td></tr>}
           </tbody></table></div>
+          <div className="users-mobile-list">
+            {users.filter(u=>[u.display_name,u.email,u.phone,u.username,u.restaurants?.name,u.role].filter(Boolean).join(" ").toLowerCase().includes(userSearch.toLowerCase())).map(u=><article className="user-mobile-card" key={u.id}>
+              <div className="user-mobile-head"><div><b>{u.display_name || "Unnamed user"}</b><small>{u.restaurants?.name || "No restaurant"}</small></div><span className="user-mobile-status">{u.role}</span></div>
+              <div className="user-mobile-details">
+                <div><small>Username</small><strong>{u.username ? "@"+u.username : "—"}</strong></div>
+                <div><small>Email</small><strong>{u.email || "—"}</strong></div>
+                <div><small>Phone</small><strong>{u.phone || "—"}</strong></div>
+              </div>
+              <div className="user-mobile-actions"><button type="button" disabled={userActionLoading} onClick={()=>{setPasswordTarget(u);setNewUserPassword("")}}>Change password</button><button type="button" disabled={userActionLoading} onClick={()=>deleteUserAccount(u)}>Delete</button></div>
+            </article>)}
+            {!usersLoading && !usersError && users.length===0 && <div className="user-mobile-empty">No Admin or Staff accounts found.</div>}
+          </div>
           {passwordTarget && <div style={{ marginTop:18, padding:18, borderRadius:14, border:"1px solid rgba(var(--primary-rgb),.3)", background:"var(--background)" }}>
             <b>Change password — {passwordTarget.display_name || passwordTarget.email || passwordTarget.phone}</b>
             <input type="password" value={newUserPassword} onChange={e=>setNewUserPassword(e.target.value)} placeholder="New password (minimum 8 characters)" autoComplete="new-password" style={{ ...styles.input, marginTop:12 }} />
