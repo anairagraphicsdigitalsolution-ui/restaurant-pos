@@ -3013,3 +3013,119 @@ html[data-theme] tr {
   .qr-food-modal { max-height: 94dvh !important; }
   .qr-food-hero { height: 220px !important; }
 }
+
+
+/* Elevated 3D restaurant guest menu — premium dark/gold treatment */
+.qr-search-box {
+  border: 1px solid rgba(var(--primary-rgb),.26) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.025) 58%, rgba(0,0,0,.2)) !important;
+  box-shadow: 0 12px 28px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 0 rgba(0,0,0,.2) !important;
+}
+.qr-search-box:focus-within {
+  border-color: rgba(var(--primary-rgb),.65) !important;
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb),.1), 0 14px 32px rgba(0,0,0,.3) !important;
+}
+.qr-category-bar {
+  padding: 10px 12px 14px !important;
+  gap: 9px !important;
+  scrollbar-width: none;
+}
+.qr-category-bar::-webkit-scrollbar { display:none; }
+.qr-category-chip {
+  min-height: 43px !important;
+  padding: 0 17px !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255,255,255,.075) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.025)) !important;
+  box-shadow: 0 5px 12px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.1) !important;
+  white-space: nowrap;
+  font-weight: 750 !important;
+  letter-spacing: -.015em;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+}
+.qr-category-chip:active {
+  transform: translateY(2px) scale(.97);
+}
+.qr-menu-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden !important;
+  border: 1px solid rgba(var(--primary-rgb),.24) !important;
+  border-radius: 19px !important;
+  background: linear-gradient(155deg, rgba(36,43,57,.98), rgba(15,21,32,.99) 72%) !important;
+  box-shadow: 0 4px 0 rgba(var(--primary-rgb),.14), 0 13px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  transform: translate3d(0,0,0);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.qr-menu-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  z-index: 2;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent);
+  pointer-events: none;
+}
+.qr-menu-card:active {
+  transform: translateY(3px) scale(.975) !important;
+  box-shadow: 0 1px 0 rgba(var(--primary-rgb),.12), 0 5px 10px rgba(0,0,0,.3) !important;
+}
+.qr-menu-card img {
+  display:block;
+  width:100%;
+  object-fit:cover;
+  transform: translateZ(0);
+  transition: transform .35s ease, filter .35s ease !important;
+}
+.qr-menu-card:active img { filter: saturate(1.08) brightness(1.04); }
+.qr-menu-card h3 {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.qr-menu-card button {
+  border: 1px solid rgba(var(--primary-rgb),.48) !important;
+  background: linear-gradient(145deg, rgba(var(--primary-rgb),.24), rgba(0,0,0,.2)) !important;
+  box-shadow: 0 3px 0 rgba(var(--primary-rgb),.17), 0 6px 12px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.13) !important;
+  font-weight: 800 !important;
+}
+.qr-menu-card button:active {
+  transform: translateY(2px) !important;
+  box-shadow: 0 1px 0 rgba(var(--primary-rgb),.15) !important;
+}
+@media (max-width: 767px) {
+  .qr-menu-grid {
+    grid-template-columns: repeat(3, minmax(0,1fr)) !important;
+    gap: 10px !important;
+    padding: 12px 10px 24px !important;
+    perspective: 1100px;
+  }
+  .qr-menu-card {
+    border-radius: 16px !important;
+    box-shadow: 0 3px 0 rgba(var(--primary-rgb),.16), 0 9px 17px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.1) !important;
+  }
+  .qr-menu-card img { height: clamp(82px, 24vw, 120px) !important; }
+  .qr-menu-card > div {
+    padding: 8px 7px 9px !important;
+    gap: 6px !important;
+  }
+  .qr-menu-card h3 {
+    font-size: clamp(9px,2.65vw,12px) !important;
+    line-height: 1.22 !important;
+    min-height: 30px !important;
+    margin: 0 0 2px !important;
+  }
+  .qr-menu-card span { font-size: clamp(11px,3.2vw,15px) !important; }
+  .qr-menu-card button {
+    min-height: 29px !important;
+    padding: 5px 6px !important;
+    border-radius: 9px !important;
+    font-size: 9px !important;
+  }
+  .qr-category-chip { min-height: 41px !important; padding: 0 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-menu-card, .qr-menu-card img, .qr-category-chip, .qr-cart-drawer button {
+    transition: none !important;
+  }
+}
