@@ -123,11 +123,11 @@ export async function POST(request) {
     const username = String(body?.username || "").trim().toLowerCase()
     const password = String(body?.password || "")
 
-    if (!restaurantId || !name || (!email && !phone) || !password) {
+    if (!restaurantId || !name || !username || (!email && !phone) || !password) {
       return NextResponse.json(
         {
           success: false,
-          error: "Restaurant, name, phone or email, and password are required"
+          error: "Restaurant, name, username, at least one contact (phone or email), and password are required"
         },
         { status: 400 }
       )

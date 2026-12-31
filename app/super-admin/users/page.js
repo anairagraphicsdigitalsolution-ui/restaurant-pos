@@ -283,7 +283,12 @@ export default function SuperAdminUsersPage() {
     }
 
     if (!form.email.trim() && !form.phone.trim()) {
-      alert("Enter phone number or email")
+      alert("Enter at least one contact: phone number or email")
+      return
+    }
+
+    if (!form.username.trim()) {
+      alert("Enter a username for username-based login")
       return
     }
 
@@ -469,7 +474,7 @@ export default function SuperAdminUsersPage() {
             <thead><tr>{["User","Login details","Restaurant","Role","Actions"].map(label=><th key={label} style={{ textAlign:"left", padding:12, color:"var(--primary)", borderBottom:"1px solid rgba(var(--primary-rgb),.25)" }}>{label}</th>)}</tr></thead>
             <tbody>{users.filter(u=>[u.display_name,u.email,u.phone,u.username,u.restaurants?.name,u.role].filter(Boolean).join(" ").toLowerCase().includes(userSearch.toLowerCase())).map(u=><tr key={u.id}>
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}><b>{u.display_name || "Unnamed user"}</b><div style={{ color:"var(--muted)", fontSize:11 }}>{u.id.slice(0,8)}…</div></td>
-              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.email || "—"}<div style={{ color:"var(--muted)" }}>{u.phone || u.username || "—"}</div></td>
+              <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}><div>{u.email || "No email"}</div><div style={{ color:"var(--muted)" }}>{u.phone || "No phone"}</div><div style={{ color:"var(--muted)" }}>@{u.username || "No username"}</div></td>
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.restaurants?.name || "—"}</td><td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)" }}>{u.role}</td>
               <td style={{ padding:12, borderBottom:"1px solid rgba(var(--muted-rgb),.13)", whiteSpace:"nowrap" }}><button type="button" disabled={userActionLoading} onClick={()=>{setPasswordTarget(u);setNewUserPassword("")}} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(var(--primary-rgb),.35)", background:"transparent", color:"var(--primary)", cursor:"pointer", marginRight:6 }}>Change password</button><button type="button" disabled={userActionLoading} onClick={()=>deleteUserAccount(u)} style={{ padding:"8px 10px", borderRadius:9, border:"1px solid rgba(239,68,68,.35)", background:"rgba(239,68,68,.08)", color:"var(--danger)", cursor:"pointer" }}>Delete</button></td>
             </tr>)}
@@ -539,12 +544,12 @@ export default function SuperAdminUsersPage() {
               />
             </div>
             <div>
-              <label style={styles.label}>Phone Number (login)</label>
+              <label style={styles.label}>Phone Number (optional login)</label>
               <input type="tel" value={form.phone} onChange={e => updateField("phone", e.target.value)} placeholder="+91 98765 43210" style={styles.input} autoComplete="tel" />
             </div>
             <div>
-              <label style={styles.label}>Username (optional)</label>
-              <input value={form.username} onChange={e => updateField("username", e.target.value)} placeholder="restaurantadmin" style={styles.input} autoComplete="off" />
+              <label style={styles.label}>Username (required for login)</label>
+              <input value={form.username} onChange={e => updateField("username", e.target.value)} placeholder="restaurantadmin" style={styles.input} autoComplete="username" />
             </div>
 
             <div>
