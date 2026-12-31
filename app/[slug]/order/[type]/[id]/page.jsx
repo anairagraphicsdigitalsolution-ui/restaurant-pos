@@ -292,9 +292,16 @@ useEffect(() => {
   return () => { stopped=true; clearInterval(timer); if(channel) void supabasePublic.removeChannel(channel) }
 }, [trackedOrderId, qrSessionToken, slug, type, id, selected?.id])
 
-// Banner navigation stays user-controlled. The previous 3-second timer
-// re-rendered this entire large ordering page even when the guest was browsing
-// menu items or editing the cart.
+// Automatically rotate hero banners every 5 seconds. Pause the timer while
+// the tab is hidden so background tabs do not trigger unnecessary page renders.
+useEffect(() => {
+  if (banners.length < 2) return
+  const timer = setInterval(() => {
+    if (document.visibilityState !== "visible") return
+    setCurrentBanner((prev) => (prev + 1) % banners.length)
+  }, 5000)
+  return () => clearInterval(timer)
+}, [banners.length])
 
 async function init() {
     const cacheKey = `anaira:qr-menu-context:v3:${slug}:${type}:${id}`
