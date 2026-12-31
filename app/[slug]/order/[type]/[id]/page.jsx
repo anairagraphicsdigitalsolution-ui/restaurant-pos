@@ -2845,11 +2845,10 @@ const categoryBar = {
   gap:10,
   overflowX:"auto",
   padding:"12px 18px",
-  position:"sticky",
-top:"84px",
-zIndex:95,
-background:"var(--surface-2)"
-  
+  position:"relative",
+  top:"auto",
+  zIndex:2,
+  background:"transparent"
 }
 
 const categoryBtn = {
