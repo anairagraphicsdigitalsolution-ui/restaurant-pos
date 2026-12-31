@@ -283,7 +283,12 @@ export default function SuperAdminUsersPage() {
     }
 
     if (!form.email.trim() && !form.phone.trim()) {
-      alert("Enter phone number or email")
+      alert("Enter at least one contact: phone number or email")
+      return
+    }
+
+    if (!form.username.trim()) {
+      alert("Enter a username for username-based login")
       return
     }
 
@@ -543,8 +548,8 @@ export default function SuperAdminUsersPage() {
               <input type="tel" value={form.phone} onChange={e => updateField("phone", e.target.value)} placeholder="+91 98765 43210" style={styles.input} autoComplete="tel" />
             </div>
             <div>
-              <label style={styles.label}>Username (optional)</label>
-              <input value={form.username} onChange={e => updateField("username", e.target.value)} placeholder="restaurantadmin" style={styles.input} autoComplete="off" />
+              <label style={styles.label}>Username (required for login)</label>
+              <input value={form.username} onChange={e => updateField("username", e.target.value)} placeholder="restaurantadmin" style={styles.input} autoComplete="username" />
             </div>
 
             <div>
