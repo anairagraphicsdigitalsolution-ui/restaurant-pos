@@ -1084,6 +1084,7 @@ currentBanner===index
     <button
       type="button"
       key={cat}
+      className="qr-category-chip"
       onClick={() => setSelectedCategory(cat)}
      style={{
     ...categoryBtn,
@@ -1126,6 +1127,7 @@ currentBanner===index
 
       <div
         key={item.id}
+        className="qr-menu-card"
         style={{...card,opacity:itemAvailable?1:.58}}
   onClick={() => itemAvailable && openFood(item)}
   onMouseEnter={(e)=>{
@@ -1435,6 +1437,7 @@ border:
 
   <div
     style={floatingCart}
+    className="qr-floating-cart"
     onClick={() => setShowCart(true)}
   >
 
@@ -1466,15 +1469,17 @@ border:
       {showCart && (
   <div
     style={drawerOverlay}
+    className="qr-cart-overlay"
     onClick={() => setShowCart(false)}
   >
 
     <div
       style={drawer}
+      className="qr-cart-drawer"
       onClick={(e) => e.stopPropagation()}
     >
 
-      <div style={drawerHeader}>
+      <div style={drawerHeader} className="qr-cart-header">
 
 <div>
 
@@ -1508,7 +1513,7 @@ Items
 key={item.cartKey || item.id}
 
 style={premiumCartItem}
-
+          className="qr-cart-item"
 >
         <div style={{marginTop:8}}>
 
@@ -1841,6 +1846,7 @@ margin:"14px 0"
 
 <div
   style={foodOverlay}
+  className="qr-food-overlay"
   onClick={() => setShowFoodModal(false)}
 >
 
@@ -1866,6 +1872,7 @@ margin:"14px 0"
       src={selectedFood.image}
       alt={selectedFood.name}
       style={foodHero}
+      className="qr-food-hero"
     />
 
     <div style={{padding:20}}>
