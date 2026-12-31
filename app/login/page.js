@@ -30,8 +30,8 @@ export default function Login() {
     setSuccessMsg("")
     try {
       const identifier = email.trim()
-      const compact = identifier.replace(/[\\s()-]/g, "")
-      const isPhone = /^\\+?[1-9]\\d{7,14}$/.test(compact)
+      const compact = identifier.replace(/[\s()-]/g, "")
+      const isPhone = /^\+?[1-9]\d{7,14}$/.test(compact)
 
       if (!identifier.includes("@")) {
         const response = await fetch("/api/auth/username-login", {
