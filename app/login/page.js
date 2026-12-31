@@ -40,15 +40,22 @@ export default function Login() {
     setSuccessMsg("")
 
     try {
-      let loginEmail = email.trim().toLowerCase()
-      if (!loginEmail.includes("@")) {
-        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:loginEmail,password:"placeholder"}) })
+      let loginIdentifier = email.trim()
+      const isPhone = /^\+?[1-9]\d{7,14}$/.test(loginIdentifier.replace(/[\s()-]/g, ""))
+      let authIdentifier = loginIdentifier
+      let authMode = isPhone ? "phone" : "email"
+      if (isPhone) {
+        authIdentifier = loginIdentifier.replace(/[\s()-]/g, "")
+        if (!authIdentifier.startsWith("+")) authIdentifier = "+91" + authIdentifier
+      } else if (!loginIdentifier.includes("@")) {
+        const lookup = await fetch("/api/auth/username-login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({identifier:loginIdentifier}) })
         const lp = await lookup.json().catch(()=>({}))
-        if (!lookup.ok || !lp?.email) { setErrorMsg(lp?.error || "Username not found"); setLoading(false); return }
-        loginEmail = lp.email
+        if (!lookup.ok || (!lp?.email && !lp?.phone)) { setErrorMsg(lp?.error || "Login ID not found"); setLoading(false); return }
+        authIdentifier = lp.phone || lp.email
+        authMode = lp.phone ? "phone" : "email"
       }
       const { data, error } = await supabaseCloud.auth.signInWithPassword({
-        email: loginEmail,
+        ...(authMode === "phone" ? { phone: authIdentifier } : { email: authIdentifier.toLowerCase() }),
         password,
       })
 
@@ -245,7 +252,7 @@ export default function Login() {
 
             <input
               type="text"
-              placeholder="Email or username"
+              placeholder="Phone number, Username, User ID or Email"
               value={email}
               onChange={(e) =>
                 setEmail(e.target.value)
