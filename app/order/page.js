@@ -1112,10 +1112,27 @@ export default function OrderPage() {
   }
 
   async function saveOrder() {
+    if (placing || kitchenUpdating) return
     try {
-      await createOrder({ forBilling: false })
-      // Saving an order must never trigger hardware printing.
-    } catch (e) { alert(e.message || "Unable to save order. Please try again.") }
+      const saved = currentOrder?.id
+        ? { order: currentOrder, token: await authToken() }
+        : await createOrder({ forBilling: false })
+      const response = await fetch("/api/kitchen/order-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${saved.token}` },
+        body: JSON.stringify({ order_id: saved.order.id, status: "preparing" })
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || !result.success) throw new Error(result.error || "Order could not be sent to the kitchen.")
+      const updated = { ...saved.order, ...(result.order || {}), id: saved.order.id, status: "preparing" }
+      setCurrentOrder(updated)
+      setKitchenOrders(prev => prev.filter(order => String(order.id) !== String(updated.id)))
+      setBillingOrders(prev => prev.filter(order => String(order.id) !== String(updated.id)))
+      setScreen("order")
+      setPosView("order")
+      setTimeout(() => refreshKitchenOrders({ silent: true }), 0)
+      alert("Order sent to the kitchen. Preparation has started.")
+    } catch (e) { alert(e.message || "Unable to send order to the kitchen.") }
   }
 
   async function finalizeBill() {
