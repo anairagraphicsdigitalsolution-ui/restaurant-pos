@@ -1077,7 +1077,7 @@ currentBanner===index
   </div>
 
 </div>
-<div style={categoryBar} className="qr-category-bar">
+<div style={{...categoryBar,position:"relative",top:"auto",zIndex:2,background:"transparent",marginTop:0}} className="qr-category-bar">
 
   {categories.map(cat => (
 

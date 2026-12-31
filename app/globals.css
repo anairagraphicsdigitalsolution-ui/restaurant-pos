@@ -3424,3 +3424,39 @@ html[data-theme] tr {
 @media (prefers-reduced-motion: reduce) {
   .qr-page *, .qr-page *::before, .qr-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* Final layout guard: category filters stay in normal document flow */
+.qr-page .qr-category-bar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  z-index: 2 !important;
+  transform: none !important;
+  margin: 0 !important;
+  min-height: 0;
+  height: auto;
+  flex-wrap: nowrap;
+  align-self: stretch;
+}
+.qr-page .qr-menu-grid {
+  position: relative;
+  clear: both;
+  margin-top: 0 !important;
+  padding-top: 12px !important;
+}
+.qr-page .qr-search-box {
+  margin-bottom: 0;
+}
+.qr-page .qr-category-chip {
+  flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .qr-page .qr-menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .qr-page .qr-menu-card > div > div {
+    align-items: center !important;
+  }
+}
