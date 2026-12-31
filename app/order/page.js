@@ -1036,8 +1036,8 @@ export default function OrderPage() {
       const order = currentOrder?.id === orderId ? currentOrder : kitchenOrders.find(o => String(o.id) === String(orderId))
       const result = await printThermal("kot", order || { id: orderId })
       if (result?.requiresConnection) return
-      alert(result?.queued ? "KOT cloud print queue mein bhej diya gaya. Connected Anaira printer app ise print karega." : "KOT printed successfully.")
-    } catch (e) { console.error("KOT PRINT:", e); alert(e.message || "KOT print failed") }
+      alert(result?.queued ? "KOT has been sent to the printer." : "KOT printed successfully.")
+    } catch (e) { console.error("KOT PRINT:", e); alert("KOT could not be printed. Please check the printer connection and try again.") }
   }
 
   async function createOrder({ forBilling = false } = {}) {
@@ -1191,8 +1191,8 @@ export default function OrderPage() {
     try {
       const result = await printThermal("bill", currentOrder, finalizedBill)
       if (result?.requiresConnection) return
-      alert("Bill printed successfully.")
-    } catch (e) { console.error(e); alert(e.message || "Bill print failed") }
+      alert(result?.queued ? "Bill has been sent to the printer." : "Bill printed successfully.")
+    } catch (e) { console.error("BILL PRINT:", e); alert("Bill could not be printed. Please check the printer connection and try again.") }
   }
 
   function saveDocumentAsPdf(kind) {
