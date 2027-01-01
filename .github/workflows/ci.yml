@@ -58,3 +58,38 @@ jobs:
 
       - name: Next.js production build
         run: npm run build
+
+  windows-release-script-check:
+    name: Windows installer script validation
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse Windows release script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "scripts/build-all-release.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            throw "Windows release script contains PowerShell syntax errors."
+          }
+
+      - name: Verify Inno Setup definition path
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD "installer/Anaira-Restaurant-POS.iss"
+          if (-not (Test-Path $installer)) {
+            throw "Expected Inno Setup definition was not found: $installer"
+          }
+          $script = Get-Content (Join-Path $PWD "scripts/build-all-release.ps1") -Raw
+          if ($script -notmatch "Anaira-Restaurant-POS\.iss") {
+            throw "Windows release script does not reference the existing installer definition."
+          }
