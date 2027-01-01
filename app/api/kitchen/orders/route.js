@@ -21,8 +21,6 @@ export async function GET(req) {
       )
     }
 
-    await requireStaffPermission(user, rid, "kitchen")
-
     if (user.role !== "super_admin" && String(user.restaurant_id || "") !== String(rid)) {
       return Response.json({ success: false, error: "Restaurant access denied" }, { status: 403 })
     }
