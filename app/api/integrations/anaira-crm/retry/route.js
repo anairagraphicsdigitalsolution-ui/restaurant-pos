@@ -34,6 +34,41 @@ export async function POST(req) {
       return NextResponse.json({ ok: false, error: "Admin access required" }, { status: 403 })
     }
 
+    const body = await req.json().catch(() => ({}))
+    const action = String(body.action || "retry").trim().toLowerCase()
+
+    if (action === "recover_dead_letter") {
+      const eventId = String(body.event_id || "").trim()
+      if (!eventId || eventId.length > 180) {
+        return NextResponse.json({ ok: false, error: "A valid event_id is required" }, { status: 400 })
+      }
+
+      const { data: recovered, error: recoveryError } = await supabaseCloudAdmin
+        .from("anaira_crm_event_contracts")
+        .update({
+          status: "pending",
+          attempts: 0,
+          next_retry_at: new Date().toISOString(),
+          processing_started_at: null,
+          last_attempt_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("restaurant_id", restaurantId)
+        .eq("event_id", eventId)
+        .eq("status", "dead_letter")
+        .select("id,event_id,status")
+        .maybeSingle()
+      if (recoveryError) throw recoveryError
+      if (!recovered) {
+        return NextResponse.json({ ok: false, error: "Dead-letter event not found for this restaurant" }, { status: 404 })
+      }
+      return NextResponse.json({ ok: true, recovered: 1, event: recovered })
+    }
+
+    if (action !== "retry") {
+      return NextResponse.json({ ok: false, error: "Unsupported CRM retry action" }, { status: 400 })
+    }
+
     const { data: connection, error: connectionError } = await supabaseCloudAdmin
       .from("anaira_crm_connections")
       .select("crm_base_url,crm_api_key,status")
@@ -43,46 +78,95 @@ export async function POST(req) {
     if (connectionError) throw connectionError
     if (!connection) throw new Error("CRM connection is not active")
 
-    const body = await req.json().catch(() => ({}))
     const requestedLimit = Number(body.limit || 20)
     const limit = Number.isFinite(requestedLimit)
       ? Math.min(50, Math.max(1, Math.trunc(requestedLimit)))
       : 20
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const staleCutoff = new Date(now.getTime() - 5 * 60 * 1000).toISOString()
 
-    const { data: dueEvents, error: eventsError } = await supabaseCloudAdmin
-      .from("anaira_crm_event_contracts")
-      .select("id,event_id,idempotency_key,payload,status,attempts")
-      .eq("restaurant_id", restaurantId)
-      .in("status", ["pending", "failed"])
-      .or(`next_retry_at.is.null,next_retry_at.lte.${new Date().toISOString()}`)
-      .order("created_at", { ascending: true })
-      .limit(limit)
-    if (eventsError) throw eventsError
+    const [dueResult, staleResult] = await Promise.all([
+      supabaseCloudAdmin
+        .from("anaira_crm_event_contracts")
+        .select("id,event_id,idempotency_key,payload,status,attempts,updated_at")
+        .eq("restaurant_id", restaurantId)
+        .in("status", ["pending", "failed"])
+        .or(`next_retry_at.is.null,next_retry_at.lte.${nowIso}`)
+        .order("created_at", { ascending: true })
+        .limit(limit),
+      supabaseCloudAdmin
+        .from("anaira_crm_event_contracts")
+        .select("id,event_id,idempotency_key,payload,status,attempts,updated_at")
+        .eq("restaurant_id", restaurantId)
+        .eq("status", "processing")
+        .lte("updated_at", staleCutoff)
+        .order("updated_at", { ascending: true })
+        .limit(limit),
+    ])
+    if (dueResult.error) throw dueResult.error
+    if (staleResult.error) throw staleResult.error
 
+    const eventMap = new Map()
+    for (const event of [...(dueResult.data || []), ...(staleResult.data || [])]) {
+      eventMap.set(event.id, event)
+    }
+    const events = [...eventMap.values()].slice(0, limit)
     const apiKey = open(connection.crm_api_key)
     let sent = 0
     let failed = 0
     let skipped = 0
+    let recoveredStale = 0
+    let deadLettered = 0
 
-    for (const event of dueEvents || []) {
-      // Compare-and-set claim: concurrent retry workers may select the same
-      // due event, but only one can move its previous state to processing.
-      const { data: claimed, error: claimError } = await supabaseCloudAdmin
+    for (const event of events) {
+      const attempt = Number(event.attempts || 0) + 1
+      const claimNow = new Date().toISOString()
+      let claimQuery = supabaseCloudAdmin
         .from("anaira_crm_event_contracts")
-        .update({ status: "processing" })
+        .update({
+          status: "processing",
+          attempts: attempt,
+          processing_started_at: claimNow,
+          last_attempt_at: claimNow,
+          updated_at: claimNow,
+        })
         .eq("id", event.id)
         .eq("restaurant_id", restaurantId)
         .eq("status", event.status)
+
+      if (event.status === "processing") {
+        claimQuery = claimQuery.lte("updated_at", staleCutoff)
+      }
+
+      const { data: claimed, error: claimError } = await claimQuery
         .select("id")
         .maybeSingle()
-
       if (claimError) throw claimError
       if (!claimed) {
         skipped += 1
         continue
       }
+      if (event.status === "processing") recoveredStale += 1
 
-      const attempt = Number(event.attempts || 0) + 1
+      if (attempt > 8) {
+        const { error } = await supabaseCloudAdmin
+          .from("anaira_crm_event_contracts")
+          .update({
+            status: "dead_letter",
+            next_retry_at: null,
+            processing_started_at: null,
+            last_error: "Processing lease expired after maximum retry attempts",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", event.id)
+          .eq("restaurant_id", restaurantId)
+          .eq("status", "processing")
+        if (error) throw error
+        deadLettered += 1
+        continue
+      }
+
       try {
         const response = await fetch(
           `${String(connection.crm_base_url).replace(/\/+$/, "")}/api/integrations/restaurant/events`,
@@ -108,10 +192,11 @@ export async function POST(req) {
           .from("anaira_crm_event_contracts")
           .update({
             status: "sent",
-            attempts: attempt,
             last_error: null,
             next_retry_at: null,
+            processing_started_at: null,
             sent_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
           })
           .eq("id", event.id)
           .eq("restaurant_id", restaurantId)
@@ -125,9 +210,10 @@ export async function POST(req) {
           .from("anaira_crm_event_contracts")
           .update({
             status: deadLetter ? "dead_letter" : "failed",
-            attempts: attempt,
             last_error: String(error?.message || "CRM delivery failed").slice(0, 1000),
             next_retry_at: deadLetter ? null : new Date(Date.now() + delayMs).toISOString(),
+            processing_started_at: null,
+            updated_at: new Date().toISOString(),
           })
           .eq("id", event.id)
           .eq("restaurant_id", restaurantId)
@@ -135,11 +221,19 @@ export async function POST(req) {
         if (failureUpdateError) {
           console.error("CRM RETRY FAILURE STATE UPDATE:", failureUpdateError)
         }
+        if (deadLetter) deadLettered += 1
         failed += 1
       }
     }
 
-    return NextResponse.json({ ok: true, sent, failed, skipped })
+    return NextResponse.json({
+      ok: true,
+      sent,
+      failed,
+      skipped,
+      recovered_stale: recoveredStale,
+      dead_lettered: deadLettered,
+    })
   } catch (error) {
     const message = error?.message || "CRM retry failed"
     const status = /admin access|permission|restaurant profile/i.test(message) ? 403 : 500
