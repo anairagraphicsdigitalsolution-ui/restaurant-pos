@@ -50,9 +50,10 @@ if (process.env.SKIP_RUNTIME_CHECKS === "1") {
   add("TypeScript typecheck", "BLOCKED", "Skipped by SKIP_RUNTIME_CHECKS=1.")
   add("ESLint", "BLOCKED", "Skipped by SKIP_RUNTIME_CHECKS=1.")
 } else {
-  run("Next.js production build", "npm", ["run", "build"])
-  run("TypeScript typecheck", "npm", ["run", "typecheck"])
-  run("ESLint", "npm", ["run", "lint"])
+  const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm"
+  run("Next.js production build", npmCommand, ["run", "build"])
+  run("TypeScript typecheck", npmCommand, ["run", "typecheck"])
+  run("ESLint", npmCommand, ["run", "lint"])
 }
 
 add("Live Supabase/RLS E2E", "BLOCKED", "Requires an isolated deployed test project and authorized test credentials; never run destructive checks against production.")
