@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.anaira_crm_connections (
   restaurant_api_key_hash text,
   restaurant_api_key_last4 text,
   status text NOT NULL DEFAULT 'disconnected'
-    CHECK (status IN ('connected', 'disconnected', 'error')),
+    CHECK (status IN ('connected', 'disconnected', 'error', 'paused')),
   capabilities jsonb NOT NULL DEFAULT '{}'::jsonb,
   last_sync_at timestamptz,
   last_error text,
@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS public.anaira_crm_event_contracts (
 
 CREATE INDEX IF NOT EXISTS idx_anaira_crm_events_due
   ON public.anaira_crm_event_contracts (restaurant_id, status, next_retry_at, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_anaira_crm_events_dead_letter
+  ON public.anaira_crm_event_contracts (restaurant_id, created_at DESC)
+  WHERE status = 'dead_letter';
 
 CREATE INDEX IF NOT EXISTS idx_anaira_crm_events_stale_processing
   ON public.anaira_crm_event_contracts (restaurant_id, updated_at)
@@ -156,8 +160,6 @@ BEGIN
     RAISE EXCEPTION 'Restaurant is not active or slug does not match';
   END IF;
 
-  -- Reuse the established website ordering engine so menu prices, variants,
-  -- combo selections, offer validation, tax and totals remain DB-authoritative.
   v_created := public.create_public_website_order(
     trim(p_slug), 'website', p_restaurant_id, p_items,
     left(coalesce(p_overall_note, ''), 1000), p_offer_id
