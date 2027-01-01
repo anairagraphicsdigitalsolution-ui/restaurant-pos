@@ -120,7 +120,7 @@ export async function POST(req) {
         sent += 1
       } catch (error) {
         const deadLetter = attempt >= 8
-        const delayMs = Math.min(3600000, 30000 * (2 ** (attempt - 1)))
+        const delayMs = Math.min(3600000, 30000 * Math.pow(2, attempt - 1))
         const { error: failureUpdateError } = await supabaseCloudAdmin
           .from("anaira_crm_event_contracts")
           .update({
