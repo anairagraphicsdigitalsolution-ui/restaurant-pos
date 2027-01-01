@@ -282,6 +282,20 @@ export default function Login() {
           .login-footer{font-size:8px}
         }
 
+        /* Crisp rendering: avoid transformed text layers and backdrop-filter softness */
+        .login-layout{filter:none;perspective:none}
+        .login-showcase,.login-card{transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+        .login-showcase{box-shadow:inset 1px 1px 0 rgba(255,255,255,.08),0 24px 55px rgba(0,0,0,.32)}
+        .login-card{box-shadow:inset 1px 1px 0 rgba(255,255,255,.1),0 24px 55px rgba(0,0,0,.38)}
+        .orbit-stage{perspective:none;transform:none}
+        .orbit-core{transform:none;filter:none}
+        .orbit-core img{filter:none}
+        .floating-chip,.login-module,.brand-mark{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none}
+        .login-field input{filter:none;transform:none!important;text-rendering:geometricPrecision}
+        .login-heading,.login-form,.login-security,.login-footer,.login-brand,.showcase-copy,.showcase-top,.showcase-foot{filter:none;transform:none;text-shadow:none}
+        .login-showcase:before,.login-card:before{opacity:.35}
+        @media(max-width:850px){.login-showcase,.login-card{transform:none!important}}
+
       `}</style>
     </main>
   )
