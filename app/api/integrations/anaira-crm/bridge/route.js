@@ -96,6 +96,7 @@ async function snapshot(connection) {
     offers: offers.data || [],
     customers: customers.data || [],
     customer_count: (customers.data || []).length,
+    customer_sync_enabled: customerSyncEnabled,
     source_of_truth: "restaurant_saas",
     generated_at: new Date().toISOString(),
   }
