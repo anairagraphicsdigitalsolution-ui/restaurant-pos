@@ -79,14 +79,53 @@ export async function POST(req) {
       )
     }
 
-    // Public QR retries are idempotent. The client request id is only a
-    // retry key; pricing and restaurant/source validation remain server-side.
+    // Resolve the public slug first so an idempotency key can never be used
+    // to retrieve an order belonging to another restaurant or QR source.
     if (clientRequestId && type !== "website") {
-      const { data: existingOrder } = await supabaseCloudAdmin
+      const { data: restaurant, error: restaurantError } = await supabaseCloudAdmin
+        .from("restaurants")
+        .select("id")
+        .eq("slug", slug)
+        .maybeSingle()
+
+      if (restaurantError) throw restaurantError
+      if (!restaurant?.id) {
+        return Response.json({ success: false, error: "Restaurant not found" }, { status: 404 })
+      }
+
+      let sessionId = null
+      if (qrSessionToken) {
+        const tokenHash = crypto.createHash("sha256").update(qrSessionToken).digest("hex")
+        const { data: session, error: sessionError } = await supabaseCloudAdmin
+          .from("qr_guest_sessions")
+          .select("id,restaurant_id,source_type,source_id")
+          .eq("token_hash", tokenHash)
+          .eq("restaurant_id", restaurant.id)
+          .eq("source_type", type)
+          .eq("source_id", sourceId)
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle()
+        if (sessionError) throw sessionError
+        sessionId = session?.id || null
+      }
+
+      let existingQuery = supabaseCloudAdmin
         .from("orders")
         .select("id,restaurant_id,total_amount,paid_amount,payment_status,status,invoice_no,source_label")
+        .eq("restaurant_id", restaurant.id)
+        .eq("source_type", type)
+        .eq("source_id", sourceId)
         .eq("qr_client_request_id", clientRequestId)
-        .maybeSingle()
+
+      // Session-bound retries must prove possession of the same unexpired
+      // guest token. Legacy orders without a session remain retryable only
+      // when the stored order is also unbound.
+      existingQuery = sessionId
+        ? existingQuery.eq("qr_session_id", sessionId)
+        : existingQuery.is("qr_session_id", null)
+
+      const { data: existingOrder, error: existingError } = await existingQuery.maybeSingle()
+      if (existingError) throw existingError
       if (existingOrder) {
         return Response.json({ success: true, order: { order_id: existingOrder.id, restaurant_id: existingOrder.restaurant_id, total_amount: existingOrder.total_amount, paid_amount: existingOrder.paid_amount, payment_status: existingOrder.payment_status, status: existingOrder.status, invoice_no: existingOrder.invoice_no, source_label: existingOrder.source_label }, idempotent: true })
       }
