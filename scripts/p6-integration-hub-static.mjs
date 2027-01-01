@@ -60,6 +60,7 @@ for (const token of [
   'status: "failed"',
   "customerSyncEnabled",
   "customers: customers.data || []",
+  "customer_sync_enabled: customerSyncEnabled",
   "connection.event_enabled === false",
   "connection.event_allowlist",
 ]) {
