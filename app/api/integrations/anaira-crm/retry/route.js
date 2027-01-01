@@ -74,6 +74,7 @@ export async function POST(req) {
       .select("crm_base_url,crm_api_key,status")
       .eq("restaurant_id", restaurantId)
       .eq("status", "connected")
+      .is("revoked_at", null)
       .maybeSingle()
     if (connectionError) throw connectionError
     if (!connection) throw new Error("CRM connection is not active")
@@ -226,13 +227,28 @@ export async function POST(req) {
       }
     }
 
+    const eventStatus = failed > 0 || deadLettered > 0 ? "failed" : sent > 0 ? "sent" : "idle"
+    await supabaseCloudAdmin
+      .from("anaira_crm_connections")
+      .update({
+        last_event_at: new Date().toISOString(),
+        last_event_status: eventStatus,
+        ...(sent > 0 ? { last_sync_at: new Date().toISOString() } : {}),
+        last_error: failed > 0 ? "One or more CRM event deliveries failed; see event outbox." : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("restaurant_id", restaurantId)
+      .eq("status", "connected")
+      .is("revoked_at", null)
+
     return NextResponse.json({
-      ok: true,
+      ok: failed === 0 && deadLettered === 0,
       sent,
       failed,
       skipped,
       recovered_stale: recoveredStale,
       dead_lettered: deadLettered,
+      status: eventStatus,
     })
   } catch (error) {
     const message = error?.message || "CRM retry failed"
