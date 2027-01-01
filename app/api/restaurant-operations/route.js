@@ -84,11 +84,11 @@ export async function POST(req) {
 
     // Gate every Operations Hub mutation by a tenant-scoped permission.
     const actionPermissions = {
-      table_status: "orders", hold_order: "orders", resume_order: "orders",
+      table_status: "tables", hold_order: "orders", resume_order: "orders",
       reopen_order: "orders", merge: "orders", move_items: "orders",
       table_transfer: "orders", delivery_assign: "orders", delivery_status: "orders",
       issue_token: "orders", token_status: "orders", waitlist_status: "orders",
-      aggregator_sync: "orders", feedback_request: "customers", queue_message: "customers",
+      aggregator_sync: "settings", feedback_request: "customers", queue_message: "customers",
       wallet_adjust: "customers", report_export: "reports", kds: "kitchen",
       display_call: "kitchen", print_job: "orders", reservation_deposit: "billing",
       cash_movement: "billing", payment: "billing", split: "billing", refund: "billing",
@@ -526,6 +526,8 @@ export async function POST(req) {
     throw new Error("Unsupported action")
   } catch (error) {
     console.error("restaurant operations", error)
-    return NextResponse.json({ success: false, error: error?.message || "Operation failed" }, { status: 400 })
+    const message = error?.message || "Operation failed"
+    const status = /permission required|access denied|not authorized|admin access/i.test(message) ? 403 : 400
+    return NextResponse.json({ success: false, error: message }, { status })
   }
 }
