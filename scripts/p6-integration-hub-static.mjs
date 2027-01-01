@@ -84,7 +84,7 @@ for (const token of ["x-anaira-restaurant-key", "anaira_crm_webhook_events", "cu
 }
 
 const adminApi = fs.readFileSync(path.join(root, "app/api/super-admin/integrations/anaira-crm/route.js"), "utf8")
-for (const token of ["/api/integrations/restaurant/health", "/api/integrations/restaurant/reconcile", "anaira_crm_integration_logs", "anaira_crm_reconciliation", "Super Admin access required", "restaurant_api_key_hash"]) {
+for (const token of ["/api/integrations/restaurant/health", "/api/integrations/restaurant/reconcile", "tenantId: restaurantId", "Retry Pending Events", "anaira_crm_integration_logs", "anaira_crm_reconciliation", "Super Admin access required", "restaurant_api_key_hash"]) {
   if (!adminApi.includes(token)) throw new Error(`Super Admin CRM Hub API missing token: ${token}`)
 }
 const sidebar = fs.readFileSync(path.join(root, "components/Sidebar.tsx"), "utf8")
