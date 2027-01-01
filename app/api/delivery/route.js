@@ -1,6 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { requireFeature } from "@/lib/featureGateServer"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
@@ -137,6 +138,7 @@ export async function GET(req) {
 
     try {
       await requireFeature(restaurantId, "delivery")
+      await requireStaffPermission(user, restaurantId, "orders")
     } catch (featureError) {
       return Response.json({ success:false, error:featureError.message }, { status:403 })
     }
@@ -992,6 +994,8 @@ export async function POST(req) {
     return Response.json({success:false,error:"Unknown delivery action"},{status:400})
   } catch (error) {
     console.error("DELIVERY API ERROR",error)
-    return Response.json({success:false,error:error?.message || "Delivery operation failed"},{status:401})
+    const message = error?.message || "Delivery operation failed"
+    const status = /permission required|access denied|not authorized/i.test(message) ? 403 : /authentication|session|token/i.test(message) ? 401 : 400
+    return Response.json({success:false,error:message},{status})
   }
 }
