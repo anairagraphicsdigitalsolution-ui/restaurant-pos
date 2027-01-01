@@ -58,6 +58,10 @@ for (const token of [
   'status: "processing"',
   'status: "sent"',
   'status: "failed"',
+  "customerSyncEnabled",
+  "customers: customers.data || []",
+  "connection.event_enabled === false",
+  "connection.event_allowlist",
 ]) {
   if (!bridge.includes(token)) throw new Error(`bridge missing token: ${token}`)
 }
