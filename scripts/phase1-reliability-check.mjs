@@ -21,6 +21,9 @@ const required = [
   "app/api/orders/create/route.js",
   "app/api/public/qr-service-request/route.js",
   "app/api/inventory/adjust/route.js",
+  "app/api/dashboard-add-table/route.js",
+  "app/api/dashboard-add-room/route.js",
+  "lib/restaurantResolver.js",
   "supabase/migrations/20270101120000_qr_room_service_call_scope.sql",
 ];
 
@@ -45,6 +48,9 @@ const qrCreate = fs.readFileSync(path.join(root, "app/api/orders/create/route.js
 const qrService = fs.readFileSync(path.join(root, "app/api/public/qr-service-request/route.js"), "utf8")
 const inventoryAdjust = fs.readFileSync(path.join(root, "app/api/inventory/adjust/route.js"), "utf8")
 const roomScopeMigration = fs.readFileSync(path.join(root, "supabase/migrations/20270101120000_qr_room_service_call_scope.sql"), "utf8")
+const tenantResolver = fs.readFileSync(path.join(root, "lib/restaurantResolver.js"), "utf8")
+const addTable = fs.readFileSync(path.join(root, "app/api/dashboard-add-table/route.js"), "utf8")
+const addRoom = fs.readFileSync(path.join(root, "app/api/dashboard-add-room/route.js"), "utf8")
 checks.push(
   ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
   ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
@@ -53,6 +59,9 @@ checks.push(
   ["QR service request scopes room and table calls", qrService.includes('existingQuery.eq("room_id", session.source_id)') && qrService.includes('existingQuery.eq("table_id", session.source_id)')],
   ["Inventory API resolves tenant before permission check", inventoryAdjust.includes("resolveRestaurantForUser(user)") && inventoryAdjust.includes('requireStaffPermission(user, restaurantId, "inventory")')],
   ["Room service-call schema migration exists", roomScopeMigration.includes("ADD COLUMN IF NOT EXISTS room_id") && roomScopeMigration.includes("idx_restaurant_service_calls_restaurant_room_open")],
+  ["Tenant resolver ignores user-editable tenant metadata", tenantResolver.includes("user.app_metadata?.restaurant_id") && !tenantResolver.includes("user.user_metadata?.restaurant_id")],
+  ["Table setup uses trusted tenant resolver", addTable.includes("resolveRestaurantForUser(user)") && addTable.includes("resolved.restaurantId")],
+  ["Room setup uses trusted tenant resolver", addRoom.includes("resolveRestaurantForUser(user)") && addRoom.includes("resolved.restaurantId")],
 )
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
