@@ -6,8 +6,8 @@ const required = file => {
   if (!fs.existsSync(path.join(root, file))) throw new Error(`missing ${file}`)
 }
 
-const migrationPath = "supabase/migrations/20270101140000_anaira_crm_bridge_schema_and_recovery.sql"
-const controlPlaneMigration = "supabase/migrations/20270101190000_anaira_crm_control_plane_and_inbound_webhooks.sql"
+const migrationPath = "supabase/migrations/20270101180623_anaira_crm_bridge_schema_and_recovery.sql"
+const controlPlaneMigration = "supabase/migrations/20270101180826_anaira_crm_control_plane_and_inbound_webhooks.sql"
 const files = [
   migrationPath,
   controlPlaneMigration,
