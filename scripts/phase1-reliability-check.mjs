@@ -29,6 +29,8 @@ const required = [
   "app/api/accounting/route.js",
   "app/api/restaurant/integrations/route.js",
   "app/api/anaira-suite/route.js",
+  "scripts/build-all-release.ps1",
+  "installer/Anaira-Restaurant-POS.iss",
   "lib/restaurantResolver.js",
   "supabase/migrations/20270101120000_qr_room_service_call_scope.sql",
 ];
@@ -63,6 +65,7 @@ const dashboardOverview = fs.readFileSync(path.join(root, "app/api/dashboard/ove
 const accountingApi = fs.readFileSync(path.join(root, "app/api/accounting/route.js"), "utf8")
 const integrationsApi = fs.readFileSync(path.join(root, "app/api/restaurant/integrations/route.js"), "utf8")
 const anairaSuite = fs.readFileSync(path.join(root, "app/api/anaira-suite/route.js"), "utf8")
+const buildAllRelease = fs.readFileSync(path.join(root, "scripts/build-all-release.ps1"), "utf8")
 checks.push(
   ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
   ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
@@ -80,6 +83,7 @@ checks.push(
   ["Accounting read/write enforce reports permission", (accountingApi.match(/requireStaffPermission\(user, rid, "reports"\)/g) || []).length === 2],
   ["Aggregator integrations enforce settings permission", (integrationsApi.match(/requireStaffPermission\(user, restaurantId, "settings"\)/g) || []).length === 2],
   ["Anaira Suite actions enforce server-side permissions", anairaSuite.includes("await requireStaffPermission(user, rid, permissionKey)")],
+  ["Windows release script points to the existing installer definition", buildAllRelease.includes("Anaira-Restaurant-POS.iss") && !buildAllRelease.includes("AnairaPOS-Setup.iss") && fs.existsSync(path.join(root, "installer/Anaira-Restaurant-POS.iss"))],
 )
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
