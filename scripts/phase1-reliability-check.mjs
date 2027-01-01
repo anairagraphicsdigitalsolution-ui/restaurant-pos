@@ -16,6 +16,10 @@ const required = [
   "lib/supabaseCloud.js",
   "lib/featureGateServer.js",
   "lib/pluginManager.js",
+  "app/api/kds/advanced/route.js",
+  "app/api/restaurant-operations/route.js",
+  "app/api/orders/create/route.js",
+  "app/api/public/qr-service-request/route.js",
 ];
 
 let failed = false;
@@ -33,6 +37,17 @@ const checks = [
   ["Order drawer has role fallback", order.includes('role={role || "admin"}')],
 ];
 
+const kds = fs.readFileSync(path.join(root, "app/api/kds/advanced/route.js"), "utf8")
+const operations = fs.readFileSync(path.join(root, "app/api/restaurant-operations/route.js"), "utf8")
+const qrCreate = fs.readFileSync(path.join(root, "app/api/orders/create/route.js"), "utf8")
+const qrService = fs.readFileSync(path.join(root, "app/api/public/qr-service-request/route.js"), "utf8")
+checks.push(
+  ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
+  ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
+  ["Operations Hub restricts sensitive aggregate reads", operations.includes('["admin", "super_admin"].includes(role)')],
+  ["QR order rejects invalid supplied sessions before create", qrCreate.includes("QR session is invalid or expired")],
+  ["QR service request scopes room and table calls", qrService.includes('existingQuery.eq("room_id", session.source_id)') && qrService.includes('existingQuery.eq("table_id", session.source_id)')],
+)
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
   failed ||= !ok;
