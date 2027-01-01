@@ -95,6 +95,7 @@ async function logEvent(restaurantId, connectionId, actorUserId, action, severit
 
 async function retryOutbox(connection, actorUserId) {
   if (connection.retry_enabled === false) throw new Error("CRM retry is disabled in Integration Hub")
+  if (connection.event_enabled === false) throw new Error("CRM event sync is disabled in Integration Hub")
   const now = new Date()
   const nowIso = now.toISOString()
   const staleCutoff = new Date(now.getTime() - 5 * 60 * 1000).toISOString()
@@ -124,7 +125,13 @@ async function retryOutbox(connection, actorUserId) {
   const crmKey = open(connection.crm_api_key)
   let sent = 0, failed = 0, skipped = 0, deadLettered = 0, recoveredStale = 0
 
+  const allowedEvents = Array.isArray(connection.event_allowlist) ? connection.event_allowlist : []
   for (const event of events) {
+    const normalizedEvent = String(event.event_type || "").startsWith("restaurant.") ? String(event.event_type).slice("restaurant.".length) : String(event.event_type || "")
+    if (allowedEvents.length && !allowedEvents.includes(event.event_type) && !allowedEvents.includes(normalizedEvent)) {
+      skipped += 1
+      continue
+    }
     const attempt = Number(event.attempts || 0) + 1
     const claimAt = new Date().toISOString()
     let claim = supabaseCloudAdmin.from("anaira_crm_event_contracts")
