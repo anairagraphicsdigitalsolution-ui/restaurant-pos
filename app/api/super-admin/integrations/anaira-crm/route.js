@@ -160,7 +160,7 @@ async function retryOutbox(connection, actorUserId) {
     }
 
     try {
-      const response = await fetch(`${String(connection.crm_base_url).replace(/\\/+$/, "")}/api/integrations/restaurant/events`, {
+      const response = await fetch(`${String(connection.crm_base_url).replace(/\/+$/, "")}/api/integrations/restaurant/events`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
