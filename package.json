@@ -16,7 +16,9 @@
     "phase1:check": "node scripts/phase1-reliability-check.mjs",
     "p0:check": "node scripts/p0-production-foundation.mjs",
     "p6:check": "node scripts/p6-integration-hub-static.mjs",
-    "p7:check": "node scripts/p7-final-certification.mjs"
+    "p7:check": "node scripts/p7-final-certification.mjs",
+    "audit:migrations": "node scripts/audit-migrations.mjs",
+    "certify:local": "node scripts/p7-final-certification.mjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",
