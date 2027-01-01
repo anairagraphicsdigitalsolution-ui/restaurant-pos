@@ -31,6 +31,7 @@ async function auth(req) {
     .select("*")
     .eq("restaurant_api_key_hash", hash(key))
     .eq("status", "connected")
+    .eq("enabled", true)
     .is("revoked_at", null)
     .maybeSingle()
   if (error) throw error
@@ -118,6 +119,16 @@ export async function POST(req) {
     const body = await req.json().catch(() => ({}))
     if (body.type !== "marketplace.order") {
       return NextResponse.json({ ok: false, error: "Unsupported integration command" }, { status: 400 })
+    }
+    if (connection.event_enabled === false) {
+      return NextResponse.json({ ok: false, error: "CRM event sync is disabled for this restaurant" }, { status: 403 })
+    }
+    if (connection.capabilities?.orders === false) {
+      return NextResponse.json({ ok: false, error: "CRM order capability is disabled for this restaurant" }, { status: 403 })
+    }
+    const allowlist = Array.isArray(connection.event_allowlist) ? connection.event_allowlist : []
+    if (allowlist.length && !allowlist.includes("order.created") && !allowlist.includes("restaurant.order.created")) {
+      return NextResponse.json({ ok: false, error: "Order-created event is not enabled in the CRM allowlist" }, { status: 403 })
     }
 
     const payload = body.payload || {}
