@@ -457,7 +457,11 @@ export async function POST(request) {
         const status = result.matched === true || result.status === "matched"
           ? "matched"
           : mismatchCount > 0 || result.status === "mismatch" ? "mismatch" : "failed"
-        const message = status === "failed" ? "CRM did not confirm a reconciliation result." : null
+        const message = status === "failed"
+          ? "CRM did not confirm a reconciliation result."
+          : status === "mismatch"
+            ? "Customer 360 reconciliation found " + mismatchCount + " unmatched customer records."
+            : null
         const { error: updateError } = await supabaseCloudAdmin.from("anaira_crm_reconciliation")
           .update({
             status, source_count: sourceCount, destination_count: destinationCount,
@@ -474,6 +478,7 @@ export async function POST(request) {
           { reconciliation_id: run.id, source_count: sourceCount, destination_count: destinationCount, mismatch_count: mismatchCount })
         return NextResponse.json({
           ok: status === "matched",
+          error: message,
           reconciliation: { id: run.id, status, source_count: sourceCount, destination_count: destinationCount, mismatch_count: mismatchCount, error: message },
         }, { status: status === "matched" ? 200 : 409 })
       } catch (error) {
