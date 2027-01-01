@@ -63,15 +63,23 @@ async function applyCustomerEvent(connection, eventType, payload) {
   }
   if (customer.birthday && /^\d{4}-\d{2}-\d{2}$/.test(String(customer.birthday))) patch.birthday = customer.birthday
 
-  if (eventType === "customer.created" && phone) {
-    const { data, error } = await supabaseCloudAdmin.from("customers")
-      .upsert({ restaurant_id: restaurantId, name: name || phone, phone, ...patch }, {
-        onConflict: "restaurant_id,phone",
-        ignoreDuplicates: false,
-      })
+  if (eventType === "customer.created") {
+    if (phone) {
+      const { data: existing, error: lookupError } = await supabaseCloudAdmin.from("customers")
+        .select("id").eq("restaurant_id", restaurantId).eq("phone", phone).maybeSingle()
+      if (lookupError) throw lookupError
+      if (existing) {
+        const { error } = await supabaseCloudAdmin.from("customers")
+          .update({ name: name || phone, ...patch }).eq("id", existing.id).eq("restaurant_id", restaurantId)
+        if (error) throw error
+        return { customer_id: existing.id, updated: true }
+      }
+    }
+    const { data: inserted, error: insertError } = await supabaseCloudAdmin.from("customers")
+      .insert({ restaurant_id: restaurantId, name: name || phone || "CRM Customer", phone: phone || null, email: email || null, ...patch })
       .select("id").single()
-    if (error) throw error
-    return { customer_id: data.id, created_or_updated: true }
+    if (insertError) throw insertError
+    return { customer_id: inserted.id, created: true }
   }
 
   let query = supabaseCloudAdmin.from("customers").update(patch).eq("restaurant_id", restaurantId)
