@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { resolveRestaurantForUser } from "@/lib/restaurantResolver"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 import { callProvider, normalizeAggregatorAction } from "@/lib/aggregatorAdapter"
 
 export const runtime = "nodejs"
@@ -41,7 +42,8 @@ function normalizePayload(body) {
 
 export async function GET(req) {
   try {
-    const { restaurantId } = await ctx(req)
+    const { user, restaurantId } = await ctx(req)
+    await requireStaffPermission(user, restaurantId, "orders")
     const { searchParams } = new URL(req.url)
     const provider = searchParams.get("provider")
     if (provider) await requireFeature(restaurantId, providerOf(provider) === "swiggy" ? "swiggy-integration" : "zomato-integration")
@@ -52,16 +54,19 @@ export async function GET(req) {
     if (error) throw error
     return NextResponse.json({ success: true, orders: data || [] })
   } catch (e) {
-    return NextResponse.json({ success: false, error: e.message }, { status: 400 })
+    const status = /permission required|access denied|not authorized/i.test(String(e?.message || "")) ? 403 : 400
+    return NextResponse.json({ success: false, error: e.message }, { status })
   }
 }
 
 export async function POST(req) {
   try {
-    const { restaurantId } = await ctx(req)
+    const { user, restaurantId } = await ctx(req)
     const body = await req.json()
     const action = String(body?.action || "").toLowerCase()
     const provider = providerOf(body?.provider)
+    const permission = action === "map_item" || action === "sync_menu" || action === "sync_availability" ? "settings" : "orders"
+    await requireStaffPermission(user, restaurantId, permission)
     await requireFeature(restaurantId, provider === "swiggy" ? "swiggy-integration" : "zomato-integration")
 
     if (action === "ingest") {
@@ -196,6 +201,7 @@ export async function POST(req) {
 
     throw new Error("Unknown aggregator action")
   } catch (e) {
-    return NextResponse.json({ success: false, error: e.message || "Aggregator operation failed" }, { status: 400 })
+    const status = /permission required|access denied|not authorized/i.test(String(e?.message || "")) ? 403 : 400
+    return NextResponse.json({ success: false, error: e.message || "Aggregator operation failed" }, { status })
   }
 }

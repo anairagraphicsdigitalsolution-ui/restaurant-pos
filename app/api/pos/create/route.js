@@ -1,6 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { requireFeature } from "@/lib/featureGateServer"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 import { printOrderSlip } from "@/lib/orderSlipPrinter"
 import { sourceNeedsLocation, sourceLabel } from "@/lib/orderEngine"
 
@@ -79,6 +80,10 @@ export async function POST(req) {
      * Admin/staff must belong to the selected restaurant.
      */
 
+    if (!["admin", "staff", "super_admin"].includes(String(profile.role || "").toLowerCase())) {
+      return Response.json({ success: false, error: "POS access required" }, { status: 403 })
+    }
+
     if (
       profile.role !== "super_admin" &&
       profile.restaurant_id !== restaurantId
@@ -91,6 +96,8 @@ export async function POST(req) {
         { status: 403 }
       )
     }
+
+    await requireStaffPermission(user, restaurantId, "orders")
 
     /*
      * ============================================================
@@ -402,6 +409,7 @@ export async function POST(req) {
       const { error: cleanupError } = await supabaseCloudAdmin.from("orders").delete().eq("id", createdOrderId).eq("restaurant_id", createdRestaurantId)
       if (cleanupError) console.error("POS FAILED ORDER CLEANUP:", cleanupError)
     }
-    return Response.json({ success: false, error: error?.message || "POS order failed" }, { status: 400 })
+    const denied = /permission required|access denied|POS access required/i.test(error?.message || "")
+    return Response.json({ success: false, error: denied ? "POS order permission required" : error?.message || "POS order failed" }, { status: denied ? 403 : 400 })
   }
 }

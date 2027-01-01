@@ -1,6 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { TERMINAL_STATUSES } from "@/lib/orderEngine"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
@@ -11,7 +12,7 @@ export async function GET(req) {
     // requireApiUser already validates the Cloud token and resolves the canonical
     // profile role + restaurant_id. Do not issue a second identical profile query.
     const metadataRestaurantId = user.user_metadata?.restaurant_id || null
-    const rid = user.restaurant_id || metadataRestaurantId
+    const rid = user.role === "super_admin" ? (user.restaurant_id || metadataRestaurantId) : user.restaurant_id
 
     if (!rid) {
       return Response.json(
@@ -19,6 +20,11 @@ export async function GET(req) {
         { status: 403 }
       )
     }
+
+    if (user.role !== "super_admin" && String(user.restaurant_id || "") !== String(rid)) {
+      return Response.json({ success: false, error: "Restaurant access denied" }, { status: 403 })
+    }
+    await requireStaffPermission(user, rid, "kitchen")
 
     // KDS only needs live orders plus a small recent history. Loading every
     // historical order on every realtime refresh makes the kitchen slower as
@@ -123,7 +129,7 @@ export async function GET(req) {
   } catch (error) {
     return Response.json(
       { success: false, error: error?.message || "Unable to load kitchen orders" },
-      { status: 401 }
+      { status: /access denied|permission/i.test(error?.message || "") ? 403 : 401 }
     )
   }
 }

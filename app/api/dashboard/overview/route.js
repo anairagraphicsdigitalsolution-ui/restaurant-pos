@@ -1,5 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
+import { resolveRestaurantForUser } from "@/lib/restaurantResolver"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -54,9 +56,10 @@ function summarizeOrders(rows, todayKey) {
 export async function GET(req) {
   try {
     const user = await requireApiUser(req)
-    const rid = user.restaurant_id || null
-    const resolvedRole = user.role || ""
+    const resolved = await resolveRestaurantForUser(user)
+    const rid = resolved.restaurantId
     if (!rid) return Response.json({ success: false, error: "No restaurant is linked to this account" }, { status: 403 })
+    await requireStaffPermission(user, rid, "reports")
 
     const todayKey = todayIndiaKey()
     const dayStart = indiaDayStartIso(0)
@@ -165,8 +168,10 @@ export async function GET(req) {
   } catch (error) {
     const message = error?.message || "Dashboard data unavailable"
     const lower = String(message).toLowerCase()
-    const status = lower.includes("authentication required") || lower.includes("invalid or expired session")
-      ? 401
+    const status = /permission required|access denied|not authorized/i.test(lower)
+      ? 403
+      : lower.includes("authentication required") || lower.includes("invalid or expired session")
+        ? 401
       : lower.includes("timed out") || lower.includes("timeout") || lower.includes("fetch failed")
         ? 503
         : 500

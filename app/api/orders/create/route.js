@@ -79,14 +79,70 @@ export async function POST(req) {
       )
     }
 
-    // Public QR retries are idempotent. The client request id is only a
-    // retry key; pricing and restaurant/source validation remain server-side.
+    // Validate any supplied QR token before creating an order. An invalid or
+    // expired token must never fall through to the legacy sessionless retry path.
+    let qrSession = null
+    if (type !== "website" && qrSessionToken) {
+      const { data: restaurant, error: restaurantError } = await supabaseCloudAdmin
+        .from("restaurants")
+        .select("id")
+        .eq("slug", slug)
+        .maybeSingle()
+      if (restaurantError) throw restaurantError
+      if (!restaurant?.id) {
+        return Response.json({ success: false, error: "Restaurant not found" }, { status: 404 })
+      }
+
+      const tokenHash = crypto.createHash("sha256").update(qrSessionToken).digest("hex")
+      const { data: session, error: sessionError } = await supabaseCloudAdmin
+        .from("qr_guest_sessions")
+        .select("id,restaurant_id,source_type,source_id,expires_at")
+        .eq("token_hash", tokenHash)
+        .eq("restaurant_id", restaurant.id)
+        .eq("source_type", type)
+        .eq("source_id", sourceId)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle()
+      if (sessionError) throw sessionError
+      if (!session) {
+        return Response.json({ success: false, error: "QR session is invalid or expired. Please scan again." }, { status: 403 })
+      }
+      qrSession = session
+    }
+
+    // Resolve the public slug first so an idempotency key can never be used
+    // to retrieve an order belonging to another restaurant or QR source.
     if (clientRequestId && type !== "website") {
-      const { data: existingOrder } = await supabaseCloudAdmin
+      const { data: restaurant, error: restaurantError } = await supabaseCloudAdmin
+        .from("restaurants")
+        .select("id")
+        .eq("slug", slug)
+        .maybeSingle()
+
+      if (restaurantError) throw restaurantError
+      if (!restaurant?.id) {
+        return Response.json({ success: false, error: "Restaurant not found" }, { status: 404 })
+      }
+
+      const sessionId = qrSession?.id || null
+
+      let existingQuery = supabaseCloudAdmin
         .from("orders")
         .select("id,restaurant_id,total_amount,paid_amount,payment_status,status,invoice_no,source_label")
+        .eq("restaurant_id", restaurant.id)
+        .eq("source_type", type)
+        .eq("source_id", sourceId)
         .eq("qr_client_request_id", clientRequestId)
-        .maybeSingle()
+
+      // Session-bound retries must prove possession of the same unexpired
+      // guest token. Legacy orders without a session remain retryable only
+      // when the stored order is also unbound.
+      existingQuery = sessionId
+        ? existingQuery.eq("qr_session_id", sessionId)
+        : existingQuery.is("qr_session_id", null)
+
+      const { data: existingOrder, error: existingError } = await existingQuery.maybeSingle()
+      if (existingError) throw existingError
       if (existingOrder) {
         return Response.json({ success: true, order: { order_id: existingOrder.id, restaurant_id: existingOrder.restaurant_id, total_amount: existingOrder.total_amount, paid_amount: existingOrder.paid_amount, payment_status: existingOrder.payment_status, status: existingOrder.status, invoice_no: existingOrder.invoice_no, source_label: existingOrder.source_label }, idempotent: true })
       }
@@ -139,18 +195,20 @@ export async function POST(req) {
 
     // Bind the order to the guest QR session so the customer can securely
     // track, reorder and pay without creating an account.
-    if (orderId && qrSessionToken && type !== "website") {
-      const tokenHash = crypto.createHash("sha256").update(qrSessionToken).digest("hex")
-      const { data: session, error: sessionError } = await supabaseCloudAdmin
+    if (orderId && qrSession && type !== "website") {
+      const { error: sessionTouchError } = await supabaseCloudAdmin
         .from("qr_guest_sessions")
-        .select("id,restaurant_id,source_type,source_id")
-        .eq("token_hash", tokenHash)
-        .gt("expires_at", new Date().toISOString())
-        .maybeSingle()
-      if (!sessionError && session && session.restaurant_id === orderResult?.restaurant_id && session.source_type === type && String(session.source_id) === String(sourceId)) {
-        await supabaseCloudAdmin.from("qr_guest_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id)
-        await supabaseCloudAdmin.from("orders").update({ qr_session_id: session.id, ...(clientRequestId ? { qr_client_request_id: clientRequestId } : {}) }).eq("id", orderId).eq("restaurant_id", orderResult.restaurant_id)
-      }
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", qrSession.id)
+        .eq("restaurant_id", orderResult?.restaurant_id)
+      if (sessionTouchError) throw sessionTouchError
+
+      const { error: orderBindError } = await supabaseCloudAdmin
+        .from("orders")
+        .update({ qr_session_id: qrSession.id, ...(clientRequestId ? { qr_client_request_id: clientRequestId } : {}) })
+        .eq("id", orderId)
+        .eq("restaurant_id", orderResult?.restaurant_id)
+      if (orderBindError) throw orderBindError
     } else if (orderId && clientRequestId && type !== "website") {
       await supabaseCloudAdmin.from("orders").update({ qr_client_request_id: clientRequestId }).eq("id", orderId).eq("restaurant_id", orderResult.restaurant_id)
     }

@@ -1,6 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { requireFeature } from "@/lib/featureGateServer"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
@@ -27,6 +28,12 @@ export async function POST(req) {
       return Response.json({ success:false, error:"Order not found" }, { status:404 })
     }
 
+    if (user.role !== "super_admin" && String(user.restaurant_id || "") !== String(order.restaurant_id)) {
+      return Response.json({ success:false, error:"Restaurant access denied" }, { status:403 })
+    }
+
+    await requireStaffPermission(user, order.restaurant_id, "kitchen")
+
     try {
       await requireFeature(order.restaurant_id, "restaurant-core")
     } catch (featureError) {
@@ -48,7 +55,7 @@ export async function POST(req) {
   } catch (error) {
     return Response.json(
       { success: false, error: error.message || "Unable to update order" },
-      { status: 401 }
+      { status: /access denied|permission/i.test(error?.message || "") ? 403 : 401 }
     )
   }
 }

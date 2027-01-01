@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { resolveRestaurantForUser } from "@/lib/restaurantResolver"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 async function restaurantForUser(user) {
   const resolved = await resolveRestaurantForUser(user)
@@ -25,6 +26,11 @@ export async function GET(req) {
       : await resolveRestaurantForUser(user)
     const rid = resolved.restaurantId
     if (!rid) throw new Error("Restaurant profile not found")
+    const role = String(resolved.role || user.role || "").toLowerCase()
+    // This payload contains customer, staff, attendance, expense and permission data.
+    if (!["admin", "super_admin"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Admin access required" }, { status: 403 })
+    }
     await requireFeature(rid, "operations-hub")
 
     const pluginRes = await supabaseCloudAdmin.from("restaurant_plugins").select("plugin_code,enabled").eq("restaurant_id", rid)
@@ -75,6 +81,22 @@ export async function POST(req) {
     const body = await req.json()
     const action = String(body.action || "").trim()
     if (!action) throw new Error("Action is required")
+
+    // Gate every Operations Hub mutation by a tenant-scoped permission.
+    const actionPermissions = {
+      table_status: "tables", hold_order: "orders", resume_order: "orders",
+      reopen_order: "orders", merge: "orders", move_items: "orders",
+      table_transfer: "orders", delivery_assign: "orders", delivery_status: "orders",
+      issue_token: "orders", token_status: "orders", waitlist_status: "orders",
+      aggregator_sync: "settings", feedback_request: "customers", queue_message: "customers",
+      wallet_adjust: "customers", report_export: "reports", kds: "kitchen",
+      display_call: "kitchen", print_job: "orders", reservation_deposit: "billing",
+      cash_movement: "billing", payment: "billing", split: "billing", refund: "billing",
+      void: "billing", delivery_settlement: "billing", close_shift: "billing",
+    }
+    const permissionKey = actionPermissions[action]
+    if (!permissionKey) throw new Error("Unsupported action")
+    await requireStaffPermission(user, rid, permissionKey)
 
     if (action === "table_status") {
       const { data, error } = await supabaseCloudAdmin.rpc("set_dining_table_status", { p_restaurant_id: rid, p_table_id: body.table_id, p_status: body.status })
@@ -504,6 +526,8 @@ export async function POST(req) {
     throw new Error("Unsupported action")
   } catch (error) {
     console.error("restaurant operations", error)
-    return NextResponse.json({ success: false, error: error?.message || "Operation failed" }, { status: 400 })
+    const message = error?.message || "Operation failed"
+    const status = /permission required|access denied|not authorized|admin access/i.test(message) ? 403 : 400
+    return NextResponse.json({ success: false, error: message }, { status })
   }
 }

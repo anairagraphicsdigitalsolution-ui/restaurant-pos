@@ -2,21 +2,24 @@ import { NextResponse } from "next/server"
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { resolveRestaurantForUser } from "@/lib/restaurantResolver"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
 const ALLOWED = new Set(["swiggy","zomato"])
 
-async function context(req, requireSuperAdmin=false){
+async function context(req, requireSuperAdmin=false, requestedRestaurantId=null){
   const user = await requireApiUser(req)
   const resolved = await resolveRestaurantForUser(user)
-  if(!resolved.restaurantId) throw new Error("Restaurant profile not found")
+  let restaurantId = resolved.restaurantId
   if(requireSuperAdmin){
     const {data:profile,error}=await supabaseCloudAdmin.from("profiles").select("role").eq("id",user.id).maybeSingle()
     if(error) throw error
     if(profile?.role!=="super_admin") throw new Error("Super Admin access required")
+    restaurantId = restaurantId || requestedRestaurantId || user.app_metadata?.restaurant_id || user.user_metadata?.restaurant_id || null
   }
-  return {user,restaurantId:resolved.restaurantId}
+  if(!restaurantId) throw new Error("Restaurant profile not found")
+  return {user,restaurantId}
 }
 
 function safeProvider(v){
@@ -27,7 +30,8 @@ function safeProvider(v){
 
 export async function GET(req){
   try{
-    const {restaurantId}=await context(req)
+    const {user,restaurantId}=await context(req)
+    await requireStaffPermission(user, restaurantId, "settings")
     const {data,error}=await supabaseCloudAdmin
       .from("aggregator_integrations")
       .select("id,provider,outlet_code,active,last_sync_at,created_at")
@@ -36,14 +40,15 @@ export async function GET(req){
     if(error) throw error
     return NextResponse.json({success:true,integrations:data||[]})
   }catch(e){
-    return NextResponse.json({success:false,error:e.message||"Unable to load integrations"},{status:400})
+    const status = /permission required|access denied|not authorized|Super Admin access required/i.test(String(e?.message || "")) ? 403 : 400
+    return NextResponse.json({success:false,error:e.message||"Unable to load integrations"},{status})
   }
 }
 
 export async function POST(req){
   try{
-    const {restaurantId}=await context(req,true)
     const body=await req.json()
+    const {restaurantId}=await context(req,true,body.restaurant_id)
     const provider=safeProvider(body.provider)
     const config=body.config||{}
     const outletCode=String(config.outlet_id||"").trim()
@@ -75,7 +80,8 @@ export async function POST(req){
     if(error) throw error
     return NextResponse.json({success:true,integration:data})
   }catch(e){
-    return NextResponse.json({success:false,error:e.message||"Unable to save integration"},{status:400})
+    const status = /permission required|access denied|not authorized|Super Admin access required/i.test(String(e?.message || "")) ? 403 : 400
+    return NextResponse.json({success:false,error:e.message||"Unable to save integration"},{status})
   }
 }
 
@@ -84,7 +90,8 @@ export async function POST(req){
 // No fake "connected" result is produced.
 export async function PUT(req){
   try{
-    const {restaurantId}=await context(req)
+    const {user,restaurantId}=await context(req)
+    await requireStaffPermission(user, restaurantId, "settings")
     const body=await req.json()
     const provider=safeProvider(body.provider)
     const action=String(body.action||"").trim()
@@ -144,6 +151,7 @@ export async function PUT(req){
 
     return NextResponse.json({success:true,provider,action,result})
   }catch(e){
-    return NextResponse.json({success:false,error:e.message||"Integration request failed"},{status:400})
+    const status = /permission required|access denied|not authorized|Super Admin access required/i.test(String(e?.message || "")) ? 403 : 400
+    return NextResponse.json({success:false,error:e.message||"Integration request failed"},{status})
   }
 }
