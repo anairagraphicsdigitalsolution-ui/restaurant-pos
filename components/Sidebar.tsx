@@ -316,6 +316,7 @@ export default function Sidebar({ role: propRole, drawer = false, onNavigate }: 
     { name: "Plugin Control Center", path: "/super-admin/plugins", icon: "🧩" },
     { name: "Restaurants", path: "/super-admin/restaurants", icon: "🏢" },
     { name: "QR Print Center", path: "/super-admin/qr", icon: "📱" },
+    { name: "Anaira CRM Integration", path: "/super-admin/integrations/anaira-crm", icon: "🔗" },
     { name: "Platform Theme", path: "/super-admin/theme", icon: "🎨" },
     { name: "Platform Analytics", path: "/super-admin/analytics", icon: "📈" },
     { name: "Marketing", path: "/super-admin/marketing", icon: "📣" },
