@@ -183,7 +183,7 @@ async function retryOutbox(connection, actorUserId) {
       const message = String(error?.message || "CRM event delivery failed").slice(0, 1000)
       const deadLetter = attempt >= maxAttempts && deadLetterEnabled
       const delayMs = Math.min(3600000, backoffSeconds * 1000 * Math.pow(2, Math.min(attempt - 1, 10)))
-      const { error } = await supabaseCloudAdmin.from("anaira_crm_event_contracts")
+      const { error: failureUpdateError } = await supabaseCloudAdmin.from("anaira_crm_event_contracts")
         .update({
           status: deadLetter ? "dead_letter" : "failed",
           last_error: message,
@@ -192,7 +192,7 @@ async function retryOutbox(connection, actorUserId) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", event.id).eq("restaurant_id", connection.restaurant_id).eq("status", "processing")
-      if (error) throw error
+      if (failureUpdateError) throw failureUpdateError
       if (deadLetter) deadLettered += 1
       failed += 1
     }
