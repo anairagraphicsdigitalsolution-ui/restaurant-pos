@@ -34,8 +34,6 @@ export async function POST(req) {
 
     await requireStaffPermission(user, order.restaurant_id, "kitchen")
 
-    await requireStaffPermission(user, order.restaurant_id, "kitchen")
-
     try {
       await requireFeature(order.restaurant_id, "restaurant-core")
     } catch (featureError) {
