@@ -20,6 +20,8 @@ const required = [
   "app/api/restaurant-operations/route.js",
   "app/api/orders/create/route.js",
   "app/api/public/qr-service-request/route.js",
+  "app/api/inventory/adjust/route.js",
+  "supabase/migrations/20270101120000_qr_room_service_call_scope.sql",
 ];
 
 let failed = false;
@@ -41,12 +43,16 @@ const kds = fs.readFileSync(path.join(root, "app/api/kds/advanced/route.js"), "u
 const operations = fs.readFileSync(path.join(root, "app/api/restaurant-operations/route.js"), "utf8")
 const qrCreate = fs.readFileSync(path.join(root, "app/api/orders/create/route.js"), "utf8")
 const qrService = fs.readFileSync(path.join(root, "app/api/public/qr-service-request/route.js"), "utf8")
+const inventoryAdjust = fs.readFileSync(path.join(root, "app/api/inventory/adjust/route.js"), "utf8")
+const roomScopeMigration = fs.readFileSync(path.join(root, "supabase/migrations/20270101120000_qr_room_service_call_scope.sql"), "utf8")
 checks.push(
   ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
   ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
   ["Operations Hub restricts sensitive aggregate reads", operations.includes('["admin", "super_admin"].includes(role)')],
   ["QR order rejects invalid supplied sessions before create", qrCreate.includes("QR session is invalid or expired")],
   ["QR service request scopes room and table calls", qrService.includes('existingQuery.eq("room_id", session.source_id)') && qrService.includes('existingQuery.eq("table_id", session.source_id)')],
+  ["Inventory API resolves tenant before permission check", inventoryAdjust.includes("resolveRestaurantForUser(user)") && inventoryAdjust.includes('requireStaffPermission(user, restaurantId, "inventory")')],
+  ["Room service-call schema migration exists", roomScopeMigration.includes("ADD COLUMN IF NOT EXISTS room_id") && roomScopeMigration.includes("idx_restaurant_service_calls_restaurant_room_open")],
 )
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
