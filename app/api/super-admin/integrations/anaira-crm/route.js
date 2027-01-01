@@ -404,7 +404,7 @@ export async function POST(request) {
     }
 
     if (action === "test") {
-      const response = await fetch(`${baseUrl}/api/integrations/restaurant/health`, {
+      const response = await fetch(`${baseUrl}/api/integrations/restaurant/health?tenantId=${encodeURIComponent(restaurantId)}`, {
         method: "GET",
         headers: { "x-anaira-crm-key": crmKey, accept: "application/json" },
         cache: "no-store",
@@ -431,42 +431,29 @@ export async function POST(request) {
         .select("id").single()
       if (runError) throw runError
       try {
-        const [customers, orders, menuItems] = await Promise.all([
-          supabaseCloudAdmin.from("customers").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId),
-          supabaseCloudAdmin.from("orders").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId),
-          supabaseCloudAdmin.from("menu_items").select("id", { count: "exact", head: true }).eq("restaurant_id", restaurantId),
-        ])
-        for (const result of [customers, orders, menuItems]) if (result.error) throw result.error
-        const snapshot = {
-          restaurant_id: restaurantId, business_id: restaurantId,
-          restaurant: { id: restaurant.id, name: restaurant.name, slug: restaurant.slug },
-          counts: { customers: customers.count || 0, orders: orders.count || 0, menu_items: menuItems.count || 0 },
-          source_of_truth: "restaurant_saas", generated_at: new Date().toISOString(),
-        }
-        const response = await fetch(`${baseUrl}/api/integrations/restaurant/reconcile`, {
+        const response = await fetch(baseUrl + "/api/integrations/restaurant/reconcile", {
           method: "POST",
           headers: {
-            "content-type": "application/json", "x-anaira-crm-key": crmKey,
-            "x-anaira-idempotency-key": `reconcile:${restaurantId}:${run.id}`,
+            "content-type": "application/json",
+            "x-anaira-crm-key": crmKey,
+            "x-anaira-idempotency-key": "reconcile:" + restaurantId + ":" + run.id,
           },
-          body: JSON.stringify({
-            event_id: run.id, event_type: "restaurant.customer360.reconcile",
-            payload_version: "1.0", source: "restaurant_saas", destination: "crm", snapshot,
-          }),
+          body: JSON.stringify({ tenantId: restaurantId }),
           cache: "no-store",
           signal: AbortSignal.timeout(20000),
         })
         const result = await response.json().catch(() => ({}))
         if (!response.ok || result.ok === false) throw new Error(result.error || `CRM reconciliation HTTP ${response.status}`)
         const mismatchCount = Math.max(0, Number(result.mismatch_count) || 0)
-        const destinationCount = Math.max(0, Number(result.destination_count ?? result.customer_count) || 0)
+        const sourceCount = Math.max(0, Number(result.source_count) || 0)
+        const destinationCount = Math.max(0, Number(result.destination_count) || 0)
         const status = result.matched === true || result.status === "matched"
           ? "matched"
           : mismatchCount > 0 || result.status === "mismatch" ? "mismatch" : "failed"
         const message = status === "failed" ? "CRM did not confirm a reconciliation result." : null
         const { error: updateError } = await supabaseCloudAdmin.from("anaira_crm_reconciliation")
           .update({
-            status, source_count: customers.count || 0, destination_count: destinationCount,
+            status, source_count: sourceCount, destination_count: destinationCount,
             mismatch_count: mismatchCount, mismatches: Array.isArray(result.mismatches) ? result.mismatches.slice(0, 100) : [],
             completed_at: new Date().toISOString(), error: message,
           })
@@ -477,10 +464,10 @@ export async function POST(request) {
           .eq("id", existing.id)
         await logEvent(restaurantId, existing.id, auth.userId, "reconciliation", status === "matched" ? "info" : "warning",
           status === "matched" ? "Customer 360 reconciliation matched." : "CRM reconciliation returned a mismatch or incomplete result.",
-          { reconciliation_id: run.id, source_count: customers.count || 0, destination_count: destinationCount, mismatch_count: mismatchCount })
+          { reconciliation_id: run.id, source_count: sourceCount, destination_count: destinationCount, mismatch_count: mismatchCount })
         return NextResponse.json({
           ok: status === "matched",
-          reconciliation: { id: run.id, status, source_count: customers.count || 0, destination_count: destinationCount, mismatch_count: mismatchCount, error: message },
+          reconciliation: { id: run.id, status, source_count: sourceCount, destination_count: destinationCount, mismatch_count: mismatchCount, error: message },
         }, { status: status === "matched" ? 200 : 409 })
       } catch (error) {
         const message = String(error?.message || "CRM reconciliation failed").slice(0, 1000)
