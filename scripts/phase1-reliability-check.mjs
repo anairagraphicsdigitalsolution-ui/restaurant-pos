@@ -29,6 +29,7 @@ const required = [
   "app/api/accounting/route.js",
   "app/api/restaurant/integrations/route.js",
   "app/api/anaira-suite/route.js",
+  "supabase/migrations/20270101130000_qr_cancel_expiry_and_internal_rpc_permissions.sql",
   "scripts/build-all-release.ps1",
   "installer/Anaira-Restaurant-POS.iss",
   "lib/restaurantResolver.js",
@@ -64,6 +65,7 @@ const accountingApi = fs.readFileSync(path.join(root, "app/api/accounting/route.
 const integrationsApi = fs.readFileSync(path.join(root, "app/api/restaurant/integrations/route.js"), "utf8")
 const anairaSuite = fs.readFileSync(path.join(root, "app/api/anaira-suite/route.js"), "utf8")
 const buildAllRelease = fs.readFileSync(path.join(root, "scripts/build-all-release.ps1"), "utf8")
+const qrSecurityMigration = fs.readFileSync(path.join(root, "supabase/migrations/20270101130000_qr_cancel_expiry_and_internal_rpc_permissions.sql"), "utf8")
 checks.push(
   ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
   ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
@@ -81,6 +83,9 @@ checks.push(
   ["Aggregator integrations enforce settings permission", (integrationsApi.match(/requireStaffPermission\(user, restaurantId, "settings"\)/g) || []).length === 2],
   ["Anaira Suite actions enforce server-side permissions", anairaSuite.includes("await requireStaffPermission(user, rid, permissionKey)")],
   ["Windows release script points to the existing installer definition", buildAllRelease.includes("Anaira-Restaurant-POS.iss") && !buildAllRelease.includes("AnairaPOS-Setup.iss") && fs.existsSync(path.join(root, "installer/Anaira-Restaurant-POS.iss"))],
+  ["QR cancellation rejects expired or reused tokens", qrSecurityMigration.includes("expires_at > now()") && qrSecurityMigration.includes("already used")],
+  ["QR cancellation binds order to exact source", qrSecurityMigration.includes("source_type = v_session.source_type") && qrSecurityMigration.includes("source_id = v_session.source_id::text")],
+  ["Internal trigger and worker RPCs are not public", qrSecurityMigration.includes("REVOKE ALL ON FUNCTION public.create_qr_service_notification() FROM PUBLIC, anon, authenticated") && qrSecurityMigration.includes("GRANT EXECUTE ON FUNCTION public.p0_4_process_aggregator_order")],
 )
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
