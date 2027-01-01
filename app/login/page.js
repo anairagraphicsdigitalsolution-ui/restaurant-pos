@@ -110,7 +110,6 @@ export default function Login() {
             </div>
             <span className="orbit-node node-a" /><span className="orbit-node node-b" /><span className="orbit-node node-c" />
             <div className="floating-chip chip-one">✦ &nbsp; BUSINESS</div>
-            <div className="floating-chip chip-two">◈ &nbsp; CONTROL</div>
             <div className="login-module module-pos"><b>▣</b><span>POS &amp; BILLING</span></div>
             <div className="login-module module-qr"><b>⌗</b><span>QR ORDERING</span></div>
             <div className="login-module module-kot"><b>◫</b><span>KITCHEN KOT</span></div>
