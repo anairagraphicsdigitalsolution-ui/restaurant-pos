@@ -173,4 +173,7 @@ GRANT EXECUTE ON FUNCTION public.p1_8_inventory_dashboard(uuid, date) TO service
 REVOKE ALL ON FUNCTION public.p1_8_receive_transfer(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.p1_8_receive_transfer(uuid) TO service_role;
 
+REVOKE ALL ON FUNCTION public.phase3_record_wastage(uuid, integer, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.phase3_record_wastage(uuid, integer, text) TO service_role;
+
 COMMIT;
