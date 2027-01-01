@@ -1,6 +1,7 @@
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 import { requireApiUser } from "@/lib/serverAuth"
 import { resolveRestaurantForUser } from "@/lib/restaurantResolver"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export const runtime = "nodejs"
 
@@ -19,6 +20,7 @@ export async function GET(req) {
     if (!restaurantId || !requestedRestaurantId || String(restaurantId) !== String(requestedRestaurantId)) {
       return Response.json({ success: false, error: "Restaurant access denied" }, { status: 403 })
     }
+    await requireStaffPermission(user, restaurantId, "reports")
 
     const since = new Date(Date.now() - days * 86400000).toISOString()
     const sinceDay = since.slice(0, 10)
