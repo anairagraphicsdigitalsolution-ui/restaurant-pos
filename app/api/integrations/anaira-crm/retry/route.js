@@ -71,13 +71,14 @@ export async function POST(req) {
 
     const { data: connection, error: connectionError } = await supabaseCloudAdmin
       .from("anaira_crm_connections")
-      .select("crm_base_url,crm_api_key,status")
+      .select("crm_base_url,crm_api_key,status,enabled,retry_enabled,max_retry_attempts,retry_backoff_seconds,dead_letter_enabled,revoked_at")
       .eq("restaurant_id", restaurantId)
       .eq("status", "connected")
       .is("revoked_at", null)
       .maybeSingle()
     if (connectionError) throw connectionError
-    if (!connection) throw new Error("CRM connection is not active")
+    if (!connection || connection.revoked_at || connection.enabled === false) throw new Error("CRM connection is not active")
+    if (connection.retry_enabled === false) throw new Error("CRM automatic retry is disabled in Integration Hub")
 
     const requestedLimit = Number(body.limit || 20)
     const limit = Number.isFinite(requestedLimit)
@@ -114,6 +115,9 @@ export async function POST(req) {
     }
     const events = [...eventMap.values()].slice(0, limit)
     const apiKey = open(connection.crm_api_key)
+    const maxAttempts = Math.max(1, Math.min(20, Number(connection.max_retry_attempts) || 8))
+    const backoffSeconds = Math.max(5, Math.min(3600, Number(connection.retry_backoff_seconds) || 30))
+    const deadLetterEnabled = connection.dead_letter_enabled !== false
     let sent = 0
     let failed = 0
     let skipped = 0
@@ -150,7 +154,7 @@ export async function POST(req) {
       }
       if (event.status === "processing") recoveredStale += 1
 
-      if (attempt > 8) {
+      if (attempt > maxAttempts && deadLetterEnabled) {
         const { error } = await supabaseCloudAdmin
           .from("anaira_crm_event_contracts")
           .update({
@@ -205,8 +209,8 @@ export async function POST(req) {
         if (sentError) throw sentError
         sent += 1
       } catch (error) {
-        const deadLetter = attempt >= 8
-        const delayMs = Math.min(3600000, 30000 * Math.pow(2, attempt - 1))
+        const deadLetter = attempt >= maxAttempts && deadLetterEnabled
+        const delayMs = Math.min(3600000, backoffSeconds * 1000 * Math.pow(2, Math.min(attempt - 1, 10)))
         const { error: failureUpdateError } = await supabaseCloudAdmin
           .from("anaira_crm_event_contracts")
           .update({
