@@ -8,9 +8,11 @@ const required = file => {
 
 const migrationPath = "supabase/migrations/20270101180623_anaira_crm_bridge_schema_and_recovery.sql"
 const controlPlaneMigration = "supabase/migrations/20270101180826_anaira_crm_control_plane_and_inbound_webhooks.sql"
+const privilegeMigration = "supabase/migrations/20270101181028_anaira_crm_table_privilege_hardening.sql"
 const files = [
   migrationPath,
   controlPlaneMigration,
+  privilegeMigration,
   "app/api/integrations/anaira-crm/route.js",
   "app/api/integrations/anaira-crm/bridge/route.js",
   "app/api/integrations/anaira-crm/health/route.js",
@@ -46,6 +48,11 @@ for (const token of [
   "last_health_check_at", "max_retry_attempts",
 ]) {
   if (!controlPlane.toLowerCase().includes(token.toLowerCase())) throw new Error(`control-plane migration missing token: ${token}`)
+}
+
+const privilegeSql = fs.readFileSync(path.join(root, privilegeMigration), "utf8")
+for (const table of ["anaira_crm_connections", "anaira_crm_event_contracts", "anaira_crm_webhook_events"]) {
+  if (!privilegeSql.includes(`REVOKE ALL ON TABLE public.${table} FROM PUBLIC, anon, authenticated`)) throw new Error(`CRM table privilege hardening missing ${table}`)
 }
 
 const bridge = fs.readFileSync(path.join(root, "app/api/integrations/anaira-crm/bridge/route.js"), "utf8")
