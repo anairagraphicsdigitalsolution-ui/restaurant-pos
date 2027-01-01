@@ -160,7 +160,7 @@ export default function Login() {
           </form>
 
           <div className="login-security"><span className="security-icon">⌑</span><span><strong>Secure authentication</strong><small>Your connection is protected</small></span><span className="security-check">✓</span></div>
-          <div className="login-footer">© {new Date().getFullYear()} Anaira Graphics &amp; Digital Solution <span>·</span> Restaurant Management Suite</div>
+          <div className="login-footer"><span className="login-powered"><img src="/anaira-branding.png" alt="Anaira Graphics" /> <span>Powered by <strong>Anaira Graphics &amp; Digital Solution</strong></span></span><span className="login-copyright">© {new Date().getFullYear()} · Restaurant Management Suite</span></div>
         </section>
       </div>
 
@@ -280,6 +280,12 @@ export default function Login() {
           .login-showcase{padding-left:14px;padding-right:14px}
           .login-footer{font-size:8px}
         }
+
+        .login-footer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;margin-top:20px;text-align:center}
+        .login-powered{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#aebbb5;font-size:10px;letter-spacing:.2px}
+        .login-powered img{width:22px;height:22px;object-fit:contain;border-radius:6px}
+        .login-powered strong{color:#e4c16f;font-weight:800}
+        .login-copyright{font-size:8px;letter-spacing:.3px;color:#71817d}
 
         /* Crisp rendering: avoid transformed text layers and backdrop-filter softness */
         .login-layout{filter:none;perspective:none}
