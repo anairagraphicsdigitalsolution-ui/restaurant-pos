@@ -252,6 +252,36 @@ export default function Login() {
         @media(max-width:420px){.login-module{gap:5px;padding:6px 7px;font-size:6px;letter-spacing:.5px}.login-module b{width:17px;height:17px;font-size:11px}}
 
 
+        /* Final login composition and responsive polish */
+        .login-layout{width:min(1160px,100%);grid-template-columns:minmax(0,1.08fr) minmax(420px,.92fr);gap:26px;align-items:center}
+        .login-showcase{min-height:748px;padding:38px 42px 30px;border-radius:28px}
+        .login-card{width:100%;max-width:510px;justify-self:end;padding:36px 36px 25px;border-radius:26px;transform:translateZ(12px)}
+        .login-field input{background:linear-gradient(145deg,rgba(9,25,29,.94),rgba(18,34,43,.94));border-color:rgba(202,183,132,.28);color:#f8f5ec}
+        .login-field input:focus{background:linear-gradient(145deg,rgba(10,31,29,.98),rgba(19,39,43,.98));border-color:#dcb65e}
+        .login-submit{color:#17150e}
+        .showcase-copy h1{font-size:clamp(42px,4.1vw,58px);line-height:1.04;letter-spacing:-2.2px}
+        .showcase-copy>p:last-child{color:#b6c2bf}
+        .showcase-benefits span{min-height:58px;justify-content:center}
+        .login-footer{font-size:9px;color:#84918f}
+        @media(max-width:1050px) and (min-width:851px){
+          .login-layout{grid-template-columns:minmax(0,1fr) minmax(390px,.9fr);gap:18px}
+          .login-showcase{padding-left:30px;padding-right:30px}
+          .login-card{padding-left:27px;padding-right:27px}
+          .showcase-benefits{gap:6px}
+          .showcase-benefits span{font-size:8px;padding:9px 7px}
+        }
+        @media(max-width:850px){
+          .login-layout{width:min(520px,100%);grid-template-columns:minmax(0,1fr);gap:15px}
+          .login-showcase{min-height:220px;padding:18px 20px 14px}
+          .login-card{max-width:none;justify-self:stretch;padding:30px 27px 23px;transform:none}
+          .login-field input{min-height:52px}
+        }
+        @media(max-width:420px){
+          .login-card{padding:26px 19px 20px}
+          .login-showcase{padding-left:14px;padding-right:14px}
+          .login-footer{font-size:8px}
+        }
+
       `}</style>
     </main>
   )
