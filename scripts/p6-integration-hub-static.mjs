@@ -7,12 +7,18 @@ const required = file => {
 }
 
 const migrationPath = "supabase/migrations/20270101140000_anaira_crm_bridge_schema_and_recovery.sql"
+const controlPlaneMigration = "supabase/migrations/20270101190000_anaira_crm_control_plane_and_inbound_webhooks.sql"
 const files = [
   migrationPath,
+  controlPlaneMigration,
   "app/api/integrations/anaira-crm/route.js",
   "app/api/integrations/anaira-crm/bridge/route.js",
   "app/api/integrations/anaira-crm/health/route.js",
   "app/api/integrations/anaira-crm/retry/route.js",
+  "app/api/integrations/anaira-crm/webhook/route.js",
+  "app/api/super-admin/integrations/anaira-crm/route.js",
+  "app/super-admin/integrations/anaira-crm/page.js",
+  "components/Sidebar.tsx",
 ]
 for (const file of files) required(file)
 
@@ -30,6 +36,16 @@ for (const token of [
   "GRANT EXECUTE ON FUNCTION public.create_anaira_crm_marketplace_order",
 ]) {
   if (!migration.toLowerCase().includes(token.toLowerCase())) throw new Error(`migration missing token: ${token}`)
+}
+
+const controlPlane = fs.readFileSync(path.join(root, controlPlaneMigration), "utf8")
+for (const token of [
+  "anaira_crm_integration_settings", "anaira_crm_webhook_events",
+  "anaira_crm_integration_logs", "anaira_crm_reconciliation",
+  "anaira_crm_field_mappings", "ENABLE ROW LEVEL SECURITY",
+  "last_health_check_at", "max_retry_attempts",
+]) {
+  if (!controlPlane.toLowerCase().includes(token.toLowerCase())) throw new Error(`control-plane migration missing token: ${token}`)
 }
 
 const bridge = fs.readFileSync(path.join(root, "app/api/integrations/anaira-crm/bridge/route.js"), "utf8")
@@ -59,6 +75,18 @@ for (const token of [
 ]) {
   if (!retry.includes(token)) throw new Error(`retry missing token: ${token}`)
 }
+
+const webhook = fs.readFileSync(path.join(root, "app/api/integrations/anaira-crm/webhook/route.js"), "utf8")
+for (const token of ["x-anaira-restaurant-key", "anaira_crm_webhook_events", "customer.updated", "loyalty.updated", "duplicate", "tenant mismatch"]) {
+  if (!webhook.toLowerCase().includes(token.toLowerCase())) throw new Error(`inbound webhook missing token: ${token}`)
+}
+
+const adminApi = fs.readFileSync(path.join(root, "app/api/super-admin/integrations/anaira-crm/route.js"), "utf8")
+for (const token of ["/api/integrations/restaurant/health", "/api/integrations/restaurant/reconcile", "anaira_crm_integration_logs", "anaira_crm_reconciliation", "Super Admin access required", "restaurant_api_key_hash"]) {
+  if (!adminApi.includes(token)) throw new Error(`Super Admin CRM Hub API missing token: ${token}`)
+}
+const sidebar = fs.readFileSync(path.join(root, "components/Sidebar.tsx"), "utf8")
+if (!sidebar.includes("/super-admin/integrations/anaira-crm")) throw new Error("CRM Integration Hub is missing from Super Admin navigation")
 
 const health = fs.readFileSync(path.join(root, "app/api/integrations/anaira-crm/health/route.js"), "utf8")
 if (!health.includes('["admin", "super_admin"]')) throw new Error("CRM health endpoint is missing admin authorization")
