@@ -5,12 +5,14 @@ import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
 
 export const runtime = "nodejs"
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-})
 
 export async function POST(req) {
   try {
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      return Response.json({ success:false, error:"Image generation is temporarily unavailable" }, { status:503 })
+    }
+    const openai = new OpenAI({ apiKey })
     const user = await requireApiUser(req)
 
     const body = await req.json()

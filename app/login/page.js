@@ -110,12 +110,15 @@ export default function Login() {
             </div>
             <span className="orbit-node node-a" /><span className="orbit-node node-b" /><span className="orbit-node node-c" />
             <div className="floating-chip chip-one">✦ &nbsp; BUSINESS</div>
-            <div className="floating-chip chip-two">◈ &nbsp; CONTROL</div>
+            <div className="login-module module-pos"><b>▣</b><span>POS &amp; BILLING</span></div>
+            <div className="login-module module-qr"><b>⌗</b><span>QR ORDERING</span></div>
+            <div className="login-module module-kot"><b>◫</b><span>KITCHEN KOT</span></div>
           </div>
           <div className="showcase-copy">
             <p className="eyebrow">ONE PLATFORM. MANY POSSIBILITIES.</p>
             <h1>Run your business<br /><em>with clarity.</em></h1>
             <p>One secure workspace for your team, operations and growth.</p>
+            <div className="showcase-benefits"><span><b>01</b> Live operations</span><span><b>02</b> Multi-outlet control</span><span><b>03</b> Connected workflows</span></div>
           </div>
           <div className="showcase-foot"><span>SECURE ACCESS</span><span>•</span><span>BUILT FOR BUSINESS</span></div>
         </section>
@@ -157,7 +160,7 @@ export default function Login() {
           </form>
 
           <div className="login-security"><span className="security-icon">⌑</span><span><strong>Secure authentication</strong><small>Your connection is protected</small></span><span className="security-check">✓</span></div>
-          <div className="login-footer">© {new Date().getFullYear()} Anaira Graphics &amp; Digital Solution</div>
+          <div className="login-footer"><span className="login-powered"><img src="/anaira-branding.png" alt="Anaira Graphics" /> <span>Powered by <strong>Anaira Graphics &amp; Digital Solution</strong></span></span><span className="login-copyright">© {new Date().getFullYear()} · Restaurant Management Suite</span></div>
         </section>
       </div>
 
@@ -220,6 +223,83 @@ export default function Login() {
         @keyframes chip-float{0%,100%{translate:0 0}50%{translate:0 -8px}}
         @media(max-width:850px){.login-layout{filter:none;perspective:1100px;gap:16px}.login-showcase{display:flex;min-height:245px;padding:18px 20px 14px;border-radius:22px;transform:rotateX(2deg);transform-origin:center bottom;box-shadow:inset 1px 1px 0 rgba(255,255,255,.12),0 24px 55px rgba(0,0,0,.5),0 0 35px rgba(25,117,96,.1)}.showcase-top{font-size:8px;letter-spacing:1.5px}.orbit-stage{height:155px;margin:0;transform:scale(.58);transform-origin:center center}.showcase-copy{display:none}.showcase-foot{font-size:7px;letter-spacing:1px}.login-card{transform:rotateX(2deg) translateZ(8px);transform-style:preserve-3d;box-shadow:inset 1px 1px 0 rgba(255,255,255,.16),inset -2px -3px 0 rgba(0,0,0,.5),0 32px 75px rgba(0,0,0,.62),0 0 55px rgba(198,148,54,.1)}}
         @media(prefers-reduced-motion:reduce){.chip-one,.chip-two{animation:none}.login-submit:before{display:none}}
+
+        /* Restaurant SaaS login: elevated 3D product identity */
+        .login-showcase{background:radial-gradient(ellipse at 50% 43%,rgba(22,121,91,.2),transparent 42%),linear-gradient(145deg,rgba(20,48,43,.96),rgba(8,17,27,.98) 62%,rgba(19,24,34,.98));border-color:rgba(223,185,94,.42)}
+        .login-showcase:after{border-color:rgba(74,206,157,.11);box-shadow:0 0 0 35px rgba(74,206,157,.025),0 0 0 70px rgba(224,179,77,.018)}
+        .orbit-a{width:278px;height:278px;border-color:rgba(234,193,100,.56);border-style:dashed}
+        .orbit-b{width:225px;height:318px;border-color:rgba(69,211,157,.38)}
+        .orbit-c{width:330px;height:168px;border-color:rgba(234,193,100,.3)}
+        .orbit-core{background:linear-gradient(145deg,#1d6b50,#0b3027 45%,#07131a 78%,#75511c 125%);border-color:#f0ce7a;box-shadow:inset 7px 7px 17px rgba(255,255,255,.18),inset -12px -12px 22px rgba(0,0,0,.7),0 30px 68px rgba(0,0,0,.7),0 0 48px rgba(47,211,145,.2),0 0 0 10px rgba(224,179,77,.045)}
+        .orbit-core:before{content:"";position:absolute;inset:-12px;border:1px solid rgba(61,220,158,.28);border-radius:42px;transform:translateZ(-12px)}
+        .orbit-core img{filter:drop-shadow(0 8px 15px rgba(0,0,0,.55))}
+        .login-module{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(92,213,166,.35);border-radius:13px;background:linear-gradient(145deg,rgba(22,68,53,.94),rgba(7,20,22,.96));box-shadow:0 14px 28px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.13);color:#eaf6ed;font-size:9px;font-weight:850;letter-spacing:1px;white-space:nowrap;transform:translateZ(48px)}
+        .login-module b{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:rgba(226,185,93,.16);color:#f0ca73;font-size:14px}
+        .module-pos{left:2%;top:19%;animation:chip-float 6s ease-in-out infinite}
+        .module-qr{right:1%;top:52%;animation:chip-float 7s ease-in-out -1s infinite}
+        .module-kot{left:12%;bottom:13%;animation:chip-float 7.5s ease-in-out -2s infinite}
+        .showcase-benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:22px;max-width:470px}
+        .showcase-benefits span{display:flex;flex-direction:column;gap:6px;padding:11px 10px;border:1px solid rgba(126,181,157,.2);border-radius:12px;background:linear-gradient(145deg,rgba(25,66,53,.34),rgba(8,19,25,.48));color:#c8d7ce;font-size:9px;line-height:1.35}
+        .showcase-benefits b{color:#e9c36d;font-size:10px;letter-spacing:1px}
+        .login-card{background:radial-gradient(ellipse at 90% 0%,rgba(42,132,94,.14),transparent 35%),linear-gradient(145deg,rgba(30,54,49,.98),rgba(12,22,30,.99) 55%,rgba(12,18,29,.99));border-color:rgba(226,190,104,.48)}
+        .login-heading h2{letter-spacing:-1.1px}
+        .login-field input{min-height:54px;border-radius:14px}
+        .login-submit{min-height:57px;border-radius:15px}
+        .login-security{border-color:rgba(75,202,149,.25);background:linear-gradient(110deg,rgba(20,105,71,.13),rgba(12,27,30,.18))}
+        .login-footer{line-height:1.7}.login-footer span{color:#d9b45d;padding:0 3px}
+        @media(max-width:850px){.login-showcase{min-height:220px}.orbit-stage{height:140px}.login-module{padding:7px 9px;font-size:7px}.login-module b{width:20px;height:20px}.module-pos{left:1%;top:18%}.module-qr{right:0;top:53%}.module-kot{left:9%;bottom:8%}.showcase-benefits{display:none}}
+        @media(max-width:420px){.login-module{gap:5px;padding:6px 7px;font-size:6px;letter-spacing:.5px}.login-module b{width:17px;height:17px;font-size:11px}}
+
+
+        /* Final login composition and responsive polish */
+        .login-layout{width:min(1160px,100%);grid-template-columns:minmax(0,1.08fr) minmax(420px,.92fr);gap:26px;align-items:center}
+        .login-showcase{min-height:748px;padding:38px 42px 30px;border-radius:28px}
+        .login-card{width:100%;max-width:510px;justify-self:end;padding:36px 36px 25px;border-radius:26px;transform:translateZ(12px)}
+        .login-field input{background:linear-gradient(145deg,rgba(9,25,29,.94),rgba(18,34,43,.94));border-color:rgba(202,183,132,.28);color:#f8f5ec}
+        .login-field input:focus{background:linear-gradient(145deg,rgba(10,31,29,.98),rgba(19,39,43,.98));border-color:#dcb65e}
+        .login-submit{color:#17150e}
+        .showcase-copy h1{font-size:clamp(42px,4.1vw,58px);line-height:1.04;letter-spacing:-2.2px}
+        .showcase-copy>p:last-child{color:#b6c2bf}
+        .showcase-benefits span{min-height:58px;justify-content:center}
+        .login-footer{font-size:9px;color:#84918f}
+        @media(max-width:1050px) and (min-width:851px){
+          .login-layout{grid-template-columns:minmax(0,1fr) minmax(390px,.9fr);gap:18px}
+          .login-showcase{padding-left:30px;padding-right:30px}
+          .login-card{padding-left:27px;padding-right:27px}
+          .showcase-benefits{gap:6px}
+          .showcase-benefits span{font-size:8px;padding:9px 7px}
+        }
+        @media(max-width:850px){
+          .login-layout{width:min(520px,100%);grid-template-columns:minmax(0,1fr);gap:15px}
+          .login-showcase{min-height:220px;padding:18px 20px 14px}
+          .login-card{max-width:none;justify-self:stretch;padding:30px 27px 23px;transform:none}
+          .login-field input{min-height:52px}
+        }
+        @media(max-width:420px){
+          .login-card{padding:26px 19px 20px}
+          .login-showcase{padding-left:14px;padding-right:14px}
+          .login-footer{font-size:8px}
+        }
+
+        .login-footer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;margin-top:20px;text-align:center}
+        .login-powered{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#aebbb5;font-size:10px;letter-spacing:.2px}
+        .login-powered img{width:22px;height:22px;object-fit:contain;border-radius:6px}
+        .login-powered strong{color:#e4c16f;font-weight:800}
+        .login-copyright{font-size:8px;letter-spacing:.3px;color:#71817d}
+
+        /* Crisp rendering: avoid transformed text layers and backdrop-filter softness */
+        .login-layout{filter:none;perspective:none}
+        .login-showcase,.login-card{transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+        .login-showcase{box-shadow:inset 1px 1px 0 rgba(255,255,255,.08),0 24px 55px rgba(0,0,0,.32)}
+        .login-card{box-shadow:inset 1px 1px 0 rgba(255,255,255,.1),0 24px 55px rgba(0,0,0,.38)}
+        .orbit-stage{perspective:none;transform:none}
+        .orbit-core{transform:none;filter:none}
+        .orbit-core img{filter:none}
+        .floating-chip,.login-module,.brand-mark{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none}
+        .login-field input{filter:none;transform:none!important;text-rendering:geometricPrecision}
+        .login-heading,.login-form,.login-security,.login-footer,.login-brand,.showcase-copy,.showcase-top,.showcase-foot{filter:none;transform:none;text-shadow:none}
+        .login-showcase:before,.login-card:before{opacity:.35}
+        @media(max-width:850px){.login-showcase,.login-card{transform:none!important}}
 
       `}</style>
     </main>

@@ -36,6 +36,15 @@ export default function RootLayout({
             <RestaurantRuntimeGate />
             <MobileSyncRuntime />
             {children}
+            <footer className="anaira-global-footer" aria-label="Anaira contact information">
+              <span>Powered by <a href="https://graphics.anairapos.in" target="_blank" rel="noreferrer">Anaira Graphics &amp; Digital Solution</a></span>
+              <nav aria-label="Contact Anaira">
+                <a href="tel:+919736500084">Call 9736500084</a>
+                <a href="https://wa.me/919736500084" target="_blank" rel="noreferrer">WhatsApp 9736500084</a>
+                <a href="tel:+919736580084">Call 9736580084</a>
+                <a href="https://wa.me/919736580084" target="_blank" rel="noreferrer">WhatsApp 9736580084</a>
+              </nav>
+            </footer>
           </ThemeProvider>
         </AuthProvider>
 

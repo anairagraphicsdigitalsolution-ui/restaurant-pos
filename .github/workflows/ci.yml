@@ -1,0 +1,60 @@
+name: Restaurant POS CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restaurant-pos-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check migration filename collisions
+        id: migrations
+        continue-on-error: true
+        run: npm run audit:migrations
+
+      - name: Report migration audit status
+        if: steps.migrations.outcome == 'failure'
+        run: |
+          echo "::warning::Duplicate or invalid migration versions exist. Reconcile with the deployed Supabase migration history before renaming or reapplying migrations."
+
+      - name: P0 production foundation checks
+        run: npm run p0:check
+
+      - name: Reliability checks
+        run: npm run phase1:check
+
+      - name: P6 integration contract checks
+        run: npm run p6:check
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Next.js production build
+        run: npm run build

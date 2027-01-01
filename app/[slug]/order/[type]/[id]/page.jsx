@@ -2090,7 +2090,7 @@ margin:"14px 0"
 
       <div className="qr-branding-footer">
         <img src="/anaira-branding.png" alt="Anaira Graphics" />
-        <span>Powered by Anaira Graphics</span>
+        <span>Powered by <strong>Anaira Graphics &amp; Digital Solution</strong></span>
       </div>
 
 <style jsx global>{`
