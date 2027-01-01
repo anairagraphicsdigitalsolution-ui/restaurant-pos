@@ -23,6 +23,12 @@ const required = [
   "app/api/inventory/adjust/route.js",
   "app/api/dashboard-add-table/route.js",
   "app/api/dashboard-add-room/route.js",
+  "app/api/aggregator/runtime/route.js",
+  "app/api/delivery/route.js",
+  "app/api/dashboard/overview/route.js",
+  "app/api/accounting/route.js",
+  "app/api/restaurant/integrations/route.js",
+  "app/api/anaira-suite/route.js",
   "lib/restaurantResolver.js",
   "supabase/migrations/20270101120000_qr_room_service_call_scope.sql",
 ];
@@ -51,6 +57,12 @@ const roomScopeMigration = fs.readFileSync(path.join(root, "supabase/migrations/
 const tenantResolver = fs.readFileSync(path.join(root, "lib/restaurantResolver.js"), "utf8")
 const addTable = fs.readFileSync(path.join(root, "app/api/dashboard-add-table/route.js"), "utf8")
 const addRoom = fs.readFileSync(path.join(root, "app/api/dashboard-add-room/route.js"), "utf8")
+const aggregatorRuntime = fs.readFileSync(path.join(root, "app/api/aggregator/runtime/route.js"), "utf8")
+const deliveryApi = fs.readFileSync(path.join(root, "app/api/delivery/route.js"), "utf8")
+const dashboardOverview = fs.readFileSync(path.join(root, "app/api/dashboard/overview/route.js"), "utf8")
+const accountingApi = fs.readFileSync(path.join(root, "app/api/accounting/route.js"), "utf8")
+const integrationsApi = fs.readFileSync(path.join(root, "app/api/restaurant/integrations/route.js"), "utf8")
+const anairaSuite = fs.readFileSync(path.join(root, "app/api/anaira-suite/route.js"), "utf8")
 checks.push(
   ["Advanced KDS enforces kitchen permission", kds.includes('requireStaffPermission(user, restaurantId, "kitchen")')],
   ["Operations Hub gates mutations with staff permissions", operations.includes("await requireStaffPermission(user, rid, permissionKey)")],
@@ -62,6 +74,12 @@ checks.push(
   ["Tenant resolver ignores user-editable tenant metadata", tenantResolver.includes("user.app_metadata?.restaurant_id") && !tenantResolver.includes("user.user_metadata?.restaurant_id")],
   ["Table setup uses trusted tenant resolver", addTable.includes("resolveRestaurantForUser(user)") && addTable.includes("resolved.restaurantId")],
   ["Room setup uses trusted tenant resolver", addRoom.includes("resolveRestaurantForUser(user)") && addRoom.includes("resolved.restaurantId")],
+  ["Aggregator runtime enforces orders/settings permissions", aggregatorRuntime.includes("requireStaffPermission(user, restaurantId, permission)") && aggregatorRuntime.includes('"settings"')],
+  ["Delivery API enforces orders permission", deliveryApi.includes('requireStaffPermission(user, restaurantId, "orders")')],
+  ["Dashboard overview enforces reports permission", dashboardOverview.includes('requireStaffPermission(user, rid, "reports")')],
+  ["Accounting read/write enforce reports permission", (accountingApi.match(/requireStaffPermission\(user, rid, "reports"\)/g) || []).length === 2],
+  ["Aggregator integrations enforce settings permission", (integrationsApi.match(/requireStaffPermission\(user, restaurantId, "settings"\)/g) || []).length === 2],
+  ["Anaira Suite actions enforce server-side permissions", anairaSuite.includes("await requireStaffPermission(user, rid, permissionKey)")],
 )
 for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`);
