@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { requireApiUser } from "@/lib/serverAuth"
 import { resolveRestaurantForUser } from "@/lib/restaurantContext"
 import { supabaseCloudAdmin } from "@/lib/supabaseCloudServer"
+import { requireStaffPermission } from "@/lib/serverStaffPermissions"
 
 export async function GET(req) {
   try {
@@ -10,6 +11,7 @@ export async function GET(req) {
     const rid = await resolveRestaurantForUser(user)
     if (!rid) return NextResponse.json({ error: "Restaurant not found" }, { status: 400 })
     await requireFeature(rid, "accounting-integrations")
+    await requireStaffPermission(user, rid, "reports")
     const url = new URL(req.url)
     const days = Math.min(Math.max(Number(url.searchParams.get("days") || 30), 1), 365)
     const from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10)
@@ -31,8 +33,9 @@ export async function GET(req) {
     }
     return NextResponse.json({ success: true, range: { from, to, days }, summary: { entries: rows.length, debit: totalDebit, credit: totalCredit, difference: totalDebit - totalCredit }, accounts: Object.values(accounts).sort((a,b) => Math.abs(b.debit-b.credit) - Math.abs(a.debit-a.credit)), entries: rows, cashClosings: closing || [] })
   } catch (e) {
-    const status = /unauthorized|authentication|token/i.test(String(e?.message || "")) ? 401 : 500
-    return NextResponse.json({ error: status === 401 ? "Unauthorized" : "Accounting report failed" }, { status })
+    const message = String(e?.message || "")
+    const status = /permission required|access denied|not authorized/i.test(message) ? 403 : /unauthorized|authentication|token/i.test(message) ? 401 : 500
+    return NextResponse.json({ error: status === 401 ? "Unauthorized" : status === 403 ? "Forbidden" : "Accounting report failed" }, { status })
   }
 }
 
@@ -51,6 +54,6 @@ export async function POST(req) {
     return NextResponse.json(data || { success: true })
   } catch (e) {
     const status = /unauthorized|authentication|token/i.test(String(e?.message || "")) ? 401 : 500
-    return NextResponse.json({ error: status === 401 ? "Unauthorized" : e?.message || "Accounting sync failed" }, { status })
+    return NextResponse.json({ error: status === 401 ? "Unauthorized" : status === 403 ? "Forbidden" : e?.message || "Accounting sync failed" }, { status })
   }
 }
