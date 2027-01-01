@@ -45,6 +45,7 @@ export async function POST(req) {
     const rid = await resolveRestaurantForUser(user)
     if (!rid) return NextResponse.json({ error: "Restaurant not found" }, { status: 400 })
     await requireFeature(rid, "accounting-integrations")
+    await requireStaffPermission(user, rid, "reports")
     const body = await req.json().catch(() => ({}))
     const from = String(body.from || new Date().toISOString().slice(0, 10))
     const to = String(body.to || from)
@@ -53,7 +54,8 @@ export async function POST(req) {
     if (error) throw error
     return NextResponse.json(data || { success: true })
   } catch (e) {
-    const status = /unauthorized|authentication|token/i.test(String(e?.message || "")) ? 401 : 500
+    const message = String(e?.message || "")
+    const status = /permission required|access denied|not authorized/i.test(message) ? 403 : /unauthorized|authentication|token/i.test(message) ? 401 : 500
     return NextResponse.json({ error: status === 401 ? "Unauthorized" : status === 403 ? "Forbidden" : e?.message || "Accounting sync failed" }, { status })
   }
 }
