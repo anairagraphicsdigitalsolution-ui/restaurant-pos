@@ -40,7 +40,8 @@ async function auth(req) {
 
 async function snapshot(connection) {
   const restaurantId = connection.restaurant_id
-  const [restaurant, menuItems, variants, offers] = await Promise.all([
+  const customerSyncEnabled = connection.capabilities?.customer !== false && connection.capabilities?.customer360 !== false
+  const [restaurant, menuItems, variants, offers, customers] = await Promise.all([
     supabaseCloudAdmin
       .from("restaurants")
       .select("id,name,slug,logo,cover_image,cuisine,description,opening_time,gst_enabled,gst_rate,status")
@@ -66,11 +67,20 @@ async function snapshot(connection) {
       .eq("restaurant_id", restaurantId)
       .eq("active", true)
       .limit(500),
+    customerSyncEnabled
+      ? supabaseCloudAdmin
+          .from("customers")
+          .select("id,name,phone,email,birthday,loyalty_points,whatsapp_opt_in,marketing_opt_in,tags,total_orders,total_spend,last_visit_at")
+          .eq("restaurant_id", restaurantId)
+          .order("last_visit_at", { ascending: false })
+          .limit(5000)
+      : Promise.resolve({ data: [], error: null }),
   ])
   if (restaurant.error) throw restaurant.error
   if (menuItems.error) throw menuItems.error
   if (variants.error) throw variants.error
   if (offers.error) throw offers.error
+  if (customers.error) throw customers.error
 
   const activeVariants = variants.data || []
   const menu = (menuItems.data || []).map(item => ({
@@ -83,6 +93,8 @@ async function snapshot(connection) {
     menu,
     categories: [...new Set(menu.map(item => item.category).filter(Boolean))].map(name => ({ name })),
     offers: offers.data || [],
+    customers: customers.data || [],
+    customer_count: (customers.data || []).length,
     source_of_truth: "restaurant_saas",
     generated_at: new Date().toISOString(),
   }
