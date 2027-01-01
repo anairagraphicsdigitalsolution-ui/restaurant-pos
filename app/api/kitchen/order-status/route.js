@@ -28,6 +28,12 @@ export async function POST(req) {
       return Response.json({ success:false, error:"Order not found" }, { status:404 })
     }
 
+    if (user.role !== "super_admin" && String(user.restaurant_id || "") !== String(order.restaurant_id)) {
+      return Response.json({ success:false, error:"Restaurant access denied" }, { status:403 })
+    }
+
+    await requireStaffPermission(user, order.restaurant_id, "kitchen")
+
     await requireStaffPermission(user, order.restaurant_id, "kitchen")
 
     try {
