@@ -87,24 +87,35 @@ SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_existing public.orders%rowtype;
-  v_order public.orders%rowtype;
-  v_result jsonb;
+  v_existing public.orders%ROWTYPE;
+  v_created jsonb;
+  v_order public.orders%ROWTYPE;
   v_order_id uuid;
-  v_order_mode text := lower(coalesce(nullif(trim(p_order_mode), ''), 'delivery'));
+  v_customer_id uuid;
+  v_phone text := NULLIF(left(trim(coalesce(p_customer_phone, '')), 40), '');
+  v_name text := NULLIF(left(trim(coalesce(p_customer_name, '')), 160), '');
+  v_address text := NULLIF(left(trim(coalesce(p_delivery_address, '')), 1000), '');
+  v_mode text := lower(trim(coalesce(nullif(p_order_mode, ''), 'delivery')));
 BEGIN
   IF auth.role() <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required';
   END IF;
   IF p_restaurant_id IS NULL
+     OR p_slug IS NULL OR length(trim(p_slug)) < 1 OR length(trim(p_slug)) > 120
      OR p_client_request_id IS NULL
-     OR length(trim(p_client_request_id)) < 1
+     OR length(trim(p_client_request_id)) < 8
      OR length(trim(p_client_request_id)) > 180 THEN
-    RAISE EXCEPTION 'A valid CRM idempotency key is required';
+    RAISE EXCEPTION 'Restaurant, slug and a valid CRM idempotency key are required';
   END IF;
-  IF v_order_mode NOT IN ('delivery', 'pickup', 'dine_in') THEN
-    v_order_mode := 'delivery';
+  IF jsonb_typeof(p_items) <> 'array'
+     OR jsonb_array_length(p_items) < 1
+     OR jsonb_array_length(p_items) > 50 THEN
+    RAISE EXCEPTION 'Between 1 and 50 order items are required';
   END IF;
+  IF v_mode NOT IN ('delivery', 'pickup', 'takeaway', 'dine_in') THEN
+    RAISE EXCEPTION 'Invalid order mode';
+  END IF;
+  IF v_mode = 'pickup' THEN v_mode := 'takeaway'; END IF;
 
   PERFORM pg_advisory_xact_lock(
     hashtextextended(p_restaurant_id::text || ':' || trim(p_client_request_id), 0)
@@ -115,6 +126,7 @@ BEGIN
     FROM public.orders
    WHERE restaurant_id = p_restaurant_id
      AND client_request_id = trim(p_client_request_id)
+   LIMIT 1
    FOR UPDATE;
 
   IF FOUND THEN
@@ -129,30 +141,59 @@ BEGIN
       'restaurant_id', v_existing.restaurant_id,
       'subtotal', v_existing.subtotal,
       'total_amount', v_existing.total_amount,
+      'status', v_existing.status,
       'order', to_jsonb(v_existing)
     );
   END IF;
 
-  v_result := public.create_public_website_order(
-    p_slug,
-    'website',
-    p_restaurant_id,
-    p_items,
-    p_overall_note,
-    p_offer_id
+  IF NOT EXISTS (
+    SELECT 1
+      FROM public.restaurants r
+     WHERE r.id = p_restaurant_id
+       AND r.slug = trim(p_slug)
+       AND r.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Restaurant is not active or slug does not match';
+  END IF;
+
+  -- Reuse the established website ordering engine so menu prices, variants,
+  -- combo selections, offer validation, tax and totals remain DB-authoritative.
+  v_created := public.create_public_website_order(
+    trim(p_slug), 'website', p_restaurant_id, p_items,
+    left(coalesce(p_overall_note, ''), 1000), p_offer_id
   );
-  v_order_id := NULLIF(v_result->>'order_id', '')::uuid;
+  v_order_id := NULLIF(v_created->>'order_id', '')::uuid;
   IF v_order_id IS NULL THEN
     RAISE EXCEPTION 'Website order creation did not return an order id';
   END IF;
 
+  IF v_phone IS NOT NULL THEN
+    INSERT INTO public.customers (
+      restaurant_id, name, phone, updated_at, last_visit_at
+    ) VALUES (
+      p_restaurant_id, coalesce(v_name, v_phone), v_phone, now(), now()
+    )
+    ON CONFLICT (restaurant_id, phone) WHERE phone IS NOT NULL AND phone <> ''
+    DO UPDATE SET
+      name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE public.customers.name END,
+      updated_at = now(),
+      last_visit_at = now()
+    RETURNING id INTO v_customer_id;
+  ELSIF v_name IS NOT NULL THEN
+    INSERT INTO public.customers (restaurant_id, name, updated_at, last_visit_at)
+    VALUES (p_restaurant_id, v_name, now(), now())
+    RETURNING id INTO v_customer_id;
+  END IF;
+
   UPDATE public.orders
-     SET customer_name = NULLIF(left(coalesce(p_customer_name, ''), 160), ''),
-         customer_phone = NULLIF(left(coalesce(p_customer_phone, ''), 40), ''),
-         delivery_address = NULLIF(left(coalesce(p_delivery_address, ''), 1000), ''),
-         order_mode = v_order_mode,
+     SET client_request_id = trim(p_client_request_id),
+         customer_id = v_customer_id,
+         customer_name = v_name,
+         customer_phone = v_phone,
+         delivery_address = v_address,
+         order_mode = v_mode,
+         customer_note = NULLIF(left(coalesce(p_overall_note, ''), 1000), ''),
          source_label = 'Anaira CRM Marketplace',
-         client_request_id = trim(p_client_request_id),
          updated_at = now()
    WHERE id = v_order_id
      AND restaurant_id = p_restaurant_id
@@ -162,8 +203,10 @@ BEGIN
     RAISE EXCEPTION 'Created order could not be bound to its CRM request';
   END IF;
 
-  RETURN v_result || jsonb_build_object(
+  RETURN v_created || jsonb_build_object(
+    'success', true,
     'duplicate', false,
+    'customer_id', v_customer_id,
     'order', to_jsonb(v_order)
   );
 END;
