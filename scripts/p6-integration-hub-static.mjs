@@ -71,6 +71,8 @@ for (const token of [
   "staleCutoff",
   '.lte("updated_at", staleCutoff)',
   "processing_started_at",
+  "connection.event_enabled === false",
+  "connection.event_allowlist",
   "/api/integrations/restaurant/events",
 ]) {
   if (!retry.includes(token)) throw new Error(`retry missing token: ${token}`)
