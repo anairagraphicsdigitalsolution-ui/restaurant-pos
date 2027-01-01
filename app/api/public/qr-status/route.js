@@ -6,7 +6,7 @@ const hash=v=>crypto.createHash("sha256").update(String(v)).digest("hex")
 export async function GET(req){
  const limit=rateLimit(req,"public-qr-status",120);if(!limit.ok)return rateLimitResponse(limit)
  try{const q=new URL(req.url).searchParams;const token=String(q.get("token")||"").trim();const orderId=String(q.get("order_id")||"").trim();if(!token||!orderId)throw new Error("Order tracking details are required")
-  const {data:s}=await supabaseCloudAdmin.from("qr_guest_sessions").select("id,restaurant_id,source_type,source_id,expires_at").eq("token_hash",hash(token)).maybeSingle();if(!s)throw new Error("Order session expired. Please scan the QR again.")
+  const {data:s}=await supabaseCloudAdmin.from("qr_guest_sessions").select("id,restaurant_id,source_type,source_id,expires_at").eq("token_hash",hash(token)).gt("expires_at",new Date().toISOString()).maybeSingle();if(!s)throw new Error("Order session expired. Please scan the QR again.")
   const {data:o}=await supabaseCloudAdmin.from("orders").select("id,restaurant_id,status,payment_status,total_amount,paid_amount,invoice_no,source_type,source_label,customer_name,customer_phone,created_at,updated_at").eq("id",orderId).eq("restaurant_id",s.restaurant_id).eq("qr_session_id",s.id).maybeSingle();if(!o)throw new Error("Order not found for this QR session")
   const [{data:history},{data:items}]=await Promise.all([
     supabaseCloudAdmin.from("order_status_history").select("status,source,note,created_at").eq("order_id",o.id).order("created_at",{ascending:true}),
