@@ -71,7 +71,7 @@ export async function POST(req) {
 
     const { data: connection, error: connectionError } = await supabaseCloudAdmin
       .from("anaira_crm_connections")
-      .select("crm_base_url,crm_api_key,status,enabled,retry_enabled,max_retry_attempts,retry_backoff_seconds,dead_letter_enabled,revoked_at")
+      .select("crm_base_url,crm_api_key,status,enabled,retry_enabled,max_retry_attempts,retry_backoff_seconds,dead_letter_enabled,event_enabled,event_allowlist,revoked_at")
       .eq("restaurant_id", restaurantId)
       .eq("status", "connected")
       .is("revoked_at", null)
@@ -79,6 +79,7 @@ export async function POST(req) {
     if (connectionError) throw connectionError
     if (!connection || connection.revoked_at || connection.enabled === false) throw new Error("CRM connection is not active")
     if (connection.retry_enabled === false) throw new Error("CRM automatic retry is disabled in Integration Hub")
+    if (connection.event_enabled === false) throw new Error("CRM event sync is disabled in Integration Hub")
 
     const requestedLimit = Number(body.limit || 20)
     const limit = Number.isFinite(requestedLimit)
@@ -124,7 +125,13 @@ export async function POST(req) {
     let recoveredStale = 0
     let deadLettered = 0
 
+    const allowedEvents = Array.isArray(connection.event_allowlist) ? connection.event_allowlist : []
     for (const event of events) {
+      const normalizedEvent = String(event.event_type || "").startsWith("restaurant.") ? String(event.event_type).slice("restaurant.".length) : String(event.event_type || "")
+      if (allowedEvents.length && !allowedEvents.includes(event.event_type) && !allowedEvents.includes(normalizedEvent)) {
+        skipped += 1
+        continue
+      }
       const attempt = Number(event.attempts || 0) + 1
       const claimNow = new Date().toISOString()
       let claimQuery = supabaseCloudAdmin
