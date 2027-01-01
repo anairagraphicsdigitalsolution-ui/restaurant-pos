@@ -1,25 +1,49 @@
 import fs from "node:fs"
 import path from "node:path"
 
-const dir=path.resolve("supabase/migrations")
-const files=fs.readdirSync(dir).filter(x=>x.endsWith(".sql")).sort()
-const versions=new Map()
-for(const file of files){
-  const m=file.match(/^(\d+)_/)
-  if(!m) continue
-  const v=m[1]
-  if(!versions.has(v)) versions.set(v,[])
-  versions.get(v).push(file)
+const dir = path.resolve("supabase/migrations")
+if (!fs.existsSync(dir)) {
+  console.error(`Migration directory not found: ${dir}`)
+  process.exit(1)
 }
-const dup=[...versions.entries()].filter(([,xs])=>xs.length>1)
-console.log(`migrations: ${files.length}`)
-if(dup.length){
-  console.error("duplicate migration versions:")
-  for(const [v,xs] of dup) console.error(v,xs.join(", "))
-  process.exitCode=1
-}else{
-  console.log("duplicate versions: none")
+
+const files = fs.readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()
+const versions = new Map()
+const invalid = []
+
+for (const file of files) {
+  // Supabase migration versions are the complete leading numeric token.
+  // Support both YYYYMMDD and YYYYMMDDHHMMSS naming conventions.
+  const match = file.match(/^(\d+)_/)
+  if (!match || ![8, 14].includes(match[1].length)) {
+    invalid.push(file)
+    continue
+  }
+  const version = match[1]
+  const matches = versions.get(version) || []
+  matches.push(file)
+  versions.set(version, matches)
 }
-const last=files.slice(-5)
-console.log("latest:")
-for(const x of last) console.log(`  ${x}`)
+
+const duplicates = [...versions.entries()].filter(([, matches]) => matches.length > 1)
+console.log(`Migrations inspected: ${files.length}`)
+console.log(`Recognized migration versions: ${versions.size}`)
+
+if (invalid.length) {
+  console.error("\nInvalid migration filenames:")
+  for (const file of invalid) console.error(`  - ${file}`)
+}
+
+if (duplicates.length) {
+  console.error("\nDuplicate migration versions (must be reconciled with remote migration history before renaming):")
+  for (const [version, matches] of duplicates) {
+    console.error(`  ${version}`)
+    for (const file of matches) console.error(`    - ${file}`)
+  }
+}
+
+if (!invalid.length && !duplicates.length) {
+  console.log("Migration filename audit passed: no duplicate or invalid versions.")
+}
+
+if (invalid.length || duplicates.length) process.exitCode = 1
